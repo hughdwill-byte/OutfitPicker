@@ -1,0 +1,17 @@
+{
+  "_note": "Modifier framework (§7.12). Each modifier: weightDeltas (re-normalised to 100), bandOffsetC (°C added to feels-like), hardFilters (extra banned tags), itemBonuses [{match, points}], skipOptional (accessory slots to drop), limits. Totals are summed then clamped.",
+  "modifiers": [
+    { "id": "indoors", "label": "Mostly indoors", "group": "context", "indoor": true, "limits": { "maxWeightDelta": 15, "maxBandOffsetC": 6 } },
+    { "id": "active", "label": "Lots of walking / public transport", "group": "context", "bandOffsetC": 3, "weightDeltas": { "comfort": 5 }, "limits": { "maxWeightDelta": 15, "maxBandOffsetC": 6 } },
+    { "id": "driving", "label": "Driving", "group": "context", "bandOffsetC": 1, "limits": { "maxWeightDelta": 15, "maxBandOffsetC": 6 } },
+    { "id": "outdoors", "label": "Outdoors all day", "group": "context", "outdoor": true, "limits": { "maxWeightDelta": 15, "maxBandOffsetC": 6 } },
+    { "id": "rush", "label": "Running late", "group": "rush", "weightDeltas": { "comfort": 5 }, "itemBonuses": [{ "match": "needs-ironing", "points": -2 }], "skipOptional": ["tie", "pocketsquare", "scarf", "watch"], "limits": { "maxWeightDelta": 15 } },
+    { "id": "comfort-day", "label": "Comfort day", "group": "context", "weightDeltas": { "comfort": 10, "formality": -5 }, "itemBonuses": [{ "match": "comfort-easy", "points": 1 }], "limits": { "maxWeightDelta": 15 } },
+    { "id": "mood-sharp", "label": "Mood: Sharp", "group": "mood", "weightDeltas": { "style": 5 }, "itemBonuses": [{ "match": "smart", "points": 1 }, { "match": "v:tucked", "points": 0.5 }, { "match": "tailored-jacket", "points": 1 }], "limits": { "maxWeightDelta": 15 } },
+    { "id": "mood-relaxed", "label": "Mood: Relaxed", "group": "mood", "weightDeltas": { "comfort": 5, "style": 5 }, "itemBonuses": [{ "match": "casual", "points": 1 }, { "match": "v:untucked", "points": 0.5 }], "limits": { "maxWeightDelta": 15 } },
+    { "id": "mood-lowkey", "label": "Mood: Low-key", "group": "mood", "weightDeltas": { "style": 5 }, "itemBonuses": [{ "match": "neutral", "points": 1 }, { "match": "bold-pattern", "points": -1 }, { "match": "statement", "points": -1 }], "limits": { "maxWeightDelta": 15 } },
+    { "id": "mood-confident", "label": "Mood: Confident", "group": "mood", "weightDeltas": { "style": 5 }, "itemBonuses": [{ "match": "statement", "points": 1 }, { "match": "patterned", "points": 0.5 }], "limits": { "maxWeightDelta": 15 } },
+    { "id": "mood-cosy", "label": "Mood: Cosy", "group": "mood", "bandOffsetC": -2, "weightDeltas": { "comfort": 10 }, "itemBonuses": [{ "match": "knit", "points": 1 }, { "match": "comfort-easy", "points": 0.5 }], "limits": { "maxWeightDelta": 15, "maxBandOffsetC": 6 } },
+    { "id": "surprise", "label": "Surprise", "group": "dial", "scaledByDial": true, "weightDeltas": { "palette": -8, "style": 8, "variety": 6 }, "itemBonuses": [{ "match": "never-paired", "points": 1 }], "limits": { "maxWeightDelta": 15 } }
+  ]
+}

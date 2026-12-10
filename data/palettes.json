@@ -1,0 +1,30 @@
+{
+  "_note": "Personal palettes (§4.3). Names refer to swatches.json. The quiz picks one; the palette editor stores your own copy in the profile.",
+  "neutral-warm-olive": {
+    "label": "Neutral-warm olive (provisional)",
+    "neutrals": ["navy", "warm-charcoal", "espresso", "chocolate", "camel", "stone", "khaki", "cream", "ecru", "olive"],
+    "best": ["olive", "army-green", "forest-green", "deep-teal", "rust", "terracotta", "burgundy", "oxblood", "cognac", "camel", "chambray", "indigo", "cream"],
+    "accents": ["mustard", "ochre", "brick-red", "petrol-blue", "aubergine"],
+    "careNearFace": ["white", "baby-pink", "mint", "lilac", "lavender", "neon-green", "neon-yellow", "icy-grey", "cool-fuchsia"],
+    "never": [],
+    "love": []
+  },
+  "warm-olive": {
+    "label": "Warm olive",
+    "neutrals": ["navy", "warm-charcoal", "espresso", "chocolate", "camel", "stone", "khaki", "cream", "ecru", "olive"],
+    "best": ["olive", "army-green", "forest-green", "deep-teal", "rust", "terracotta", "burgundy", "oxblood", "cognac", "camel", "mustard", "ochre", "cream"],
+    "accents": ["brick-red", "petrol-blue", "aubergine", "orange"],
+    "careNearFace": ["white", "baby-pink", "mint", "lilac", "lavender", "neon-green", "neon-yellow", "icy-grey", "cool-fuchsia"],
+    "never": [],
+    "love": []
+  },
+  "cool-olive": {
+    "label": "Cool olive",
+    "neutrals": ["navy", "charcoal", "espresso", "mid-grey", "stone", "off-white", "olive"],
+    "best": ["olive", "forest-green", "bottle-green", "deep-teal", "berry", "plum", "burgundy", "oxblood", "chambray", "indigo", "off-white", "petrol-blue"],
+    "accents": ["aubergine", "cobalt", "teal"],
+    "careNearFace": ["white", "baby-pink", "mint", "neon-green", "neon-yellow", "orange", "mustard"],
+    "never": [],
+    "love": []
+  }
+}

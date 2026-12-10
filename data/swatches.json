@@ -1,0 +1,18 @@
+{
+  "_note": "Menswear colour names used to snap extracted colours (§3.5). Edit hex values freely.",
+  "swatches": {
+    "black": "#1c1c1c", "charcoal": "#3b3d40", "warm-charcoal": "#4a4540", "mid-grey": "#808080", "light-grey": "#bdbdbd",
+    "icy-grey": "#d5dde3", "white": "#fafafa", "off-white": "#f1eee6", "cream": "#ede2c8", "ecru": "#dccfb0",
+    "beige": "#d6c09c", "stone": "#c4b89c", "khaki": "#a99a6e", "camel": "#c19a6b", "tan": "#b07a4f",
+    "cognac": "#9a5b2e", "brown": "#6b4a2f", "chocolate": "#4e3524", "espresso": "#352820",
+    "navy": "#1f2a44", "midnight-navy": "#141b2d", "indigo": "#2e3a59", "mid-denim": "#4f6d8f", "light-denim": "#8fa8c4",
+    "chambray": "#8da3c0", "light-blue": "#b9cde6", "sky-blue": "#86afd8", "cobalt": "#2f55a4", "royal-blue": "#2a46b0",
+    "petrol-blue": "#1f5566", "teal": "#2a7f80", "deep-teal": "#1e4d4f", "mint": "#b6e3c9", "sage": "#9caf88",
+    "olive": "#6b6b3a", "army-green": "#4b5320", "forest-green": "#2e4a33", "bottle-green": "#1f3b2c",
+    "mustard": "#c9a227", "ochre": "#cc8e35", "yellow": "#e8c547", "rust": "#a0472a", "terracotta": "#c0603f",
+    "brick-red": "#8e3b2e", "burgundy": "#6d1f2c", "oxblood": "#4a0f17", "red": "#b22222", "berry": "#8b2252",
+    "plum": "#5e2a4a", "aubergine": "#3f2340", "lilac": "#c8a2c8", "lavender": "#b8a9d9", "baby-pink": "#f4c2c2",
+    "dusty-pink": "#d8a7a0", "salmon": "#e8967a", "coral": "#e9735b", "orange": "#e06c1f", "cool-fuchsia": "#c2185b",
+    "purple": "#6a3d9a", "neon-green": "#39ff14", "neon-yellow": "#dfff00"
+  }
+}

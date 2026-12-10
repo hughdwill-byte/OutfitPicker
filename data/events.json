@@ -1,0 +1,13 @@
+{
+  "_note": "Melbourne events (§6.3). Date rules: nth-weekday {month, weekday (0=Sun), n}, last-weekday {month, weekday}, offset {from, days}, range {start:[m,d], end:[m,d]}. Confirm dates each year. // verify",
+  "events": [
+    { "id": "melbourne-cup", "name": "Melbourne Cup", "rule": { "type": "nth-weekday", "month": 11, "weekday": 2, "n": 1 }, "occasion": "races", "code": "members", "hint": "Yellow rose tradition", "paletteBonus": ["yellow", "mustard"] },
+    { "id": "derby-day", "name": "Derby Day", "rule": { "type": "offset", "from": "melbourne-cup", "days": -3 }, "occasion": "races", "code": "members", "hint": "Black-and-white tradition", "paletteOverride": ["black", "white", "off-white", "charcoal", "midnight-navy"] },
+    { "id": "oaks-day", "name": "Oaks Day", "rule": { "type": "offset", "from": "melbourne-cup", "days": 2 }, "occasion": "races", "code": "members" },
+    { "id": "stakes-day", "name": "Stakes Day", "rule": { "type": "offset", "from": "melbourne-cup", "days": 4 }, "occasion": "races", "code": "members" },
+    { "id": "afl-grand-final", "name": "AFL Grand Final weekend", "rule": { "type": "last-weekday", "month": 9, "weekday": 6 }, "occasion": "footy", "hint": "Date varies — check the AFL fixture // verify" },
+    { "id": "christmas-parties", "name": "Christmas parties", "rule": { "type": "range", "start": [12, 1], "end": [12, 23] }, "occasion": "work-party" },
+    { "id": "australian-open", "name": "Australian Open", "rule": { "type": "range", "start": [1, 12], "end": [2, 1] }, "occasion": "casual", "hint": "Hot day courtside: sun protection // verify dates" },
+    { "id": "fashion-festival", "name": "Melbourne Fashion Festival", "rule": { "type": "range", "start": [3, 1], "end": [3, 15] }, "occasion": "brunch", "hint": "// verify dates" }
+  ]
+}

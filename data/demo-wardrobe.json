@@ -1,0 +1,57 @@
+{
+  "_note": "Demo wardrobe (§9.1): flat-colour SVG placeholders with realistic metadata. Removed by 'Remove demo items'. Fields not given come from the category defaults in rules.json.",
+  "items": [
+    { "key": "navy-oxford", "name": "Navy oxford shirt", "category": "oxford-shirt", "shape": "shirt", "colour": "navy", "material": "cotton" },
+    { "key": "white-tee", "name": "White tee", "category": "tee", "shape": "tee", "colour": "white", "material": "cotton" },
+    { "key": "black-tee", "name": "Black tee", "category": "tee", "shape": "tee", "colour": "black", "material": "cotton" },
+    { "key": "graphic-tee", "name": "Graphic tee", "category": "tee", "shape": "tee", "colour": "off-white", "secondary": "rust", "pattern": "graphic", "patternScale": "large", "backDetail": "print", "material": "cotton" },
+    { "key": "white-dress", "name": "White dress shirt", "category": "dress-shirt", "shape": "shirt", "colour": "white", "material": "cotton" },
+    { "key": "blue-dress", "name": "Light blue dress shirt", "category": "dress-shirt", "shape": "shirt", "colour": "light-blue", "material": "cotton" },
+    { "key": "rust-linen", "name": "Rust linen shirt", "category": "linen-shirt", "shape": "shirt", "colour": "rust", "material": "linen" },
+    { "key": "cream-camp", "name": "Cream camp collar shirt", "category": "camp-shirt", "shape": "shirt-short", "colour": "cream", "material": "linen" },
+    { "key": "navy-polo", "name": "Navy polo", "category": "polo", "shape": "polo", "colour": "navy", "material": "cotton" },
+    { "key": "gingham", "name": "Olive gingham shirt", "category": "oxford-shirt", "shape": "shirt", "colour": "olive", "secondary": "cream", "pattern": "gingham", "patternScale": "small", "material": "cotton" },
+    { "key": "grey-sports", "name": "Grey sports top", "category": "sports-top", "shape": "tee", "colour": "mid-grey", "material": "technical" },
+
+    { "key": "olive-overshirt", "name": "Olive overshirt", "category": "overshirt", "shape": "shirt", "colour": "olive", "material": "cotton", "weight": "heavy" },
+    { "key": "charcoal-knit", "name": "Charcoal merino knit", "category": "knit-crew", "shape": "knit", "colour": "charcoal", "material": "merino", "weight": "light" },
+    { "key": "cream-knit", "name": "Cream chunky knit", "category": "knit-crew", "shape": "knit", "colour": "cream", "material": "wool", "weight": "heavy", "pattern": "texture" },
+    { "key": "burgundy-knit", "name": "Burgundy lambswool knit", "category": "knit-v", "shape": "knit", "colour": "burgundy", "material": "wool" },
+    { "key": "grey-hoodie", "name": "Grey hoodie", "category": "hoodie", "shape": "knit", "colour": "light-grey", "material": "cotton", "comfortTags": ["easy"], "comfort": 5 },
+
+    { "key": "navy-suit-jacket", "name": "Navy suit jacket", "category": "suit-jacket", "shape": "blazer", "colour": "navy", "material": "wool", "linked": "navy-suit-trousers" },
+    { "key": "camel-blazer", "name": "Camel unstructured blazer", "category": "blazer", "shape": "blazer", "colour": "camel", "material": "wool", "unstructured": true },
+    { "key": "camel-overcoat", "name": "Camel wool overcoat", "category": "overcoat", "shape": "coat", "colour": "camel", "material": "wool" },
+    { "key": "stone-trench", "name": "Stone trench coat", "category": "trench", "shape": "coat", "colour": "stone", "material": "cotton" },
+    { "key": "olive-shell", "name": "Olive rain shell", "category": "rain-shell", "shape": "jacket", "colour": "olive", "material": "technical" },
+    { "key": "black-puffer", "name": "Black puffer", "category": "puffer", "shape": "jacket", "colour": "black", "material": "synthetic" },
+    { "key": "denim-jacket", "name": "Indigo denim jacket", "category": "denim-jacket", "shape": "jacket", "colour": "indigo", "material": "denim" },
+
+    { "key": "indigo-jeans", "name": "Indigo jeans", "category": "jeans", "shape": "trousers", "colour": "indigo", "material": "denim" },
+    { "key": "black-jeans", "name": "Black jeans", "category": "jeans", "shape": "trousers", "colour": "black", "material": "denim" },
+    { "key": "stone-chinos", "name": "Stone chinos", "category": "chinos", "shape": "trousers", "colour": "stone", "material": "cotton", "tailored": true },
+    { "key": "charcoal-trousers", "name": "Charcoal wool trousers", "category": "tailored-trousers", "shape": "trousers", "colour": "charcoal", "material": "wool" },
+    { "key": "navy-suit-trousers", "name": "Navy suit trousers", "category": "suit-trousers", "shape": "trousers", "colour": "navy", "material": "wool", "linked": "navy-suit-jacket" },
+    { "key": "navy-shorts", "name": "Navy chino shorts", "category": "shorts-chino", "shape": "shorts", "colour": "navy", "material": "cotton" },
+    { "key": "swim", "name": "Petrol swim shorts", "category": "swim-shorts", "shape": "shorts", "colour": "petrol-blue", "material": "synthetic" },
+    { "key": "gym-shorts", "name": "Black gym shorts", "category": "gym-shorts", "shape": "shorts", "colour": "black", "material": "technical" },
+
+    { "key": "tan-chelsea", "name": "Tan suede Chelsea boots", "category": "chelsea-boots", "shape": "boot", "colour": "tan", "material": "suede", "leather": "tan" },
+    { "key": "white-sneakers", "name": "White leather sneakers", "category": "white-sneakers", "shape": "sneaker", "colour": "white", "material": "leather", "leather": "none" },
+    { "key": "black-derbies", "name": "Black derbies", "category": "derbies", "shape": "shoe", "colour": "black", "material": "leather", "leather": "black" },
+    { "key": "brown-loafers", "name": "Brown loafers", "category": "loafers", "shape": "shoe", "colour": "brown", "material": "leather", "leather": "dark-brown" },
+    { "key": "slides", "name": "Black slides", "category": "sandals", "shape": "slide", "colour": "black", "material": "synthetic" },
+    { "key": "runners", "name": "Grey runners", "category": "runners", "shape": "sneaker", "colour": "mid-grey", "material": "technical" },
+
+    { "key": "brown-belt", "name": "Brown leather belt", "category": "belt", "shape": "belt", "colour": "brown", "material": "leather", "leather": "dark-brown", "metal": "silver" },
+    { "key": "black-belt", "name": "Black leather belt", "category": "belt", "shape": "belt", "colour": "black", "material": "leather", "leather": "black", "metal": "silver" },
+    { "key": "navy-tie", "name": "Navy grenadine tie", "category": "tie", "shape": "tie", "colour": "navy", "material": "silk", "pattern": "texture" },
+    { "key": "burgundy-tie", "name": "Burgundy tie", "category": "tie", "shape": "tie", "colour": "burgundy", "material": "silk" },
+    { "key": "sunnies", "name": "Tortoiseshell sunglasses", "category": "sunglasses", "shape": "sunglasses", "colour": "brown" },
+    { "key": "bucket", "name": "Stone bucket hat", "category": "bucket-hat", "shape": "hat", "colour": "stone", "material": "cotton" },
+    { "key": "beanie", "name": "Charcoal beanie", "category": "beanie", "shape": "beanie", "colour": "charcoal", "material": "wool" },
+    { "key": "scarf", "name": "Burgundy wool scarf", "category": "scarf", "shape": "scarf", "colour": "burgundy", "material": "wool" },
+    { "key": "watch", "name": "Steel watch", "category": "watch", "shape": "watch", "colour": "black", "metal": "silver", "leather": "none" },
+    { "key": "pocket-square", "name": "White pocket square", "category": "pocket-square", "shape": "square", "colour": "white", "material": "linen" }
+  ]
+}

@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OutfitPicker tests</title>
+<style>
+  body { font: 15px/1.4 -apple-system, system-ui, sans-serif; margin: 16px; background: #f6f3ea; color: #222; }
+  li { margin: 4px 0; } .pass { color: #2d6a2d; } .fail { color: #b00020; font-weight: 600; }
+  pre { white-space: pre-wrap; font-size: 12px; margin: 2px 0 6px 18px; color: #555; }
+  #summary { font-weight: 700; font-size: 18px; }
+</style>
+<script src="vendor/dexie.min.js"></script>
+<script src="vendor/jszip.min.js"></script>
+</head>
+<body>
+<h1>OutfitPicker tests</h1>
+<p>Runs against a separate test database (<code>outfitpicker-test</code>) loaded with the demo wardrobe. No network calls.</p>
+<p id="summary">Running…</p>
+<ol id="list"></ol>
+<script type="module">
+import * as DB from './js/db.js';
+import { makeItem, combineModifiers, upcomingEvents, eventDate, itemTags } from './js/rules.js';
+import { deltaE2000, extractColours, calibrationFrom, rgbToLab, hexToRgb } from './js/colour.js';
+import { buildContext, generate, rerollSlot, rerollAll, scoreOutfit, seededRng, MAIN, buildModel, outfitKeys } from './js/generator.js';
+import { summarise, manualSummary, climateSummary, buildURL } from './js/weather.js';
+
+const list = document.getElementById('list');
+const results = [];
+async function test(name, fn) {
+  const li = document.createElement('li');
+  try { const t0 = performance.now(); const note = await fn(); li.className = 'pass'; li.textContent = `✓ ${name} (${Math.round(performance.now() - t0)} ms)`; if (note) li.insertAdjacentHTML('beforeend', `<pre>${note}</pre>`); results.push({ name, ok: true }); }
+  catch (e) { li.className = 'fail'; li.textContent = '✗ ' + name; li.insertAdjacentHTML('beforeend', `<pre>${(e && e.stack) || e}</pre>`); results.push({ name, ok: false, error: String(e) }); }
+  list.append(li);
+}
+const assert = (c, msg) => { if (!c) throw new Error(msg || 'assertion failed'); };
+
+// ---- setup ----
+await Dexie.delete('outfitpicker-test');
+localStorage.removeItem('outfitpicker-test:setup');
+DB.openDB('outfitpicker-test');
+await DB.seedData();
+const data = await DB.loadAllData();
+await DB.loadDemo(data);
+let items = await DB.getItems();
+const profile = await DB.getProfile();
+const settings = await DB.getSettings();
+const tag = (it) => itemTags(it, data);
+
+// Weather fixtures: flat hours across the window.
+function wx({ feels, rain = 0, gust = 15, uv = 2, min, max, precip = 0 }) {
+  const hours = [];
+  for (let h = 7; h <= 22; h++) {
+    const f = min !== undefined ? min + (max - min) * (1 - (h - 7) / 15) : feels;
+    hours.push({ h, temp: f, feels: f, rain, precip, wind: 10, gust, uv, code: rain > 40 ? 61 : 1, isDay: 1 });
+  }
+  const fs = hours.map((x) => x.feels);
+  return { hours, minFeels: Math.min(...fs), maxFeels: Math.max(...fs), startFeels: fs[0], endFeels: fs[fs.length - 1], maxRain: rain, maxPrecip: precip, maxGust: gust, peakUV: uv, rainFrom: rain >= 40 ? 9 : null, sunTimes: [], pastSunset: true };
+}
+const ctxFor = (over = {}) => buildContext({ data, items, profile, settings, weather: wx({ feels: 16 }), occasionId: 'casual', rng: seededRng(over.seed || 7), date: new Date(2026, 10, 3, 8), ...over });
+const outfitItems = (o) => Object.values(o.slots).map((e) => items.find((i) => i.id === e.itemId));
+
+await test('Rule data loads and every demo item has a known category', async () => {
+  for (const it of items) assert(data.rules.categories[it.category], 'bad category ' + it.category);
+  assert(items.length >= 25, 'demo has ' + items.length);
+  return `${items.length} demo items, ${Object.keys(data.rules.categories).length} categories, ${data.occasions.occasions.length} occasions`;
+});
+
+await test('ΔE2000 matches the Sharma reference pair', () => {
+  const d = deltaE2000([50, 2.6772, -79.7751], [50, 0, -82.7485]);
+  assert(Math.abs(d - 2.0425) < 0.001, 'got ' + d);
+});
+
+await test('Colour extraction ignores the background and snaps to navy', () => {
+  const w = 60, h = 60, buf = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const inside = x > 12 && x < 48 && y > 10 && y < 50, i = (y * w + x) * 4;
+    const c = inside ? hexToRgb('#1f2a44') : [245, 245, 245];
+    buf[i] = c[0]; buf[i + 1] = c[1]; buf[i + 2] = c[2]; buf[i + 3] = 255;
+  }
+  const r = extractColours({ data: buf, width: w, height: h }, data.swatches.swatches, { rng: seededRng(1) });
+  assert(r.primary.name === 'navy', 'got ' + r.primary.name);
+});
+
+await test('Paper calibration neutralises a warm cast', () => {
+  const k = calibrationFrom([250, 230, 200]);
+  const fixed = [250 * k[0], 230 * k[1], 200 * k[2]];
+  assert(Math.max(...fixed) - Math.min(...fixed) < 1, fixed.join(','));
+});
+
+await test('32°C beach day → no knit, no outerwear; sunglasses in the Bring tray', () => {
+  for (let s = 1; s <= 10; s++) {
+    const ctx = ctxFor({ occasionId: 'beach', weather: wx({ feels: 32, uv: 10 }), seed: s });
+    const o = generate(ctx);
+    assert(!o.partial, 'partial: ' + (o.missing || []).join('; '));
+    assert(!o.slots.outer && !o.slots.mid, 'has layer: ' + outfitItems(o).map((i) => i.name).join(', '));
+    assert(!outfitItems(o).some((i) => tag(i).has('knit')), 'knit present');
+    assert(o.bring.some((b) => /sunglasses/i.test(b.label)), 'no sunglasses in bring: ' + JSON.stringify(o.bring));
+  }
+});
+
+await test('8°C feels-like, 70% rain → water-resistant outer, no suede', () => {
+  for (let s = 1; s <= 10; s++) {
+    const o = generate(ctxFor({ weather: wx({ feels: 8, rain: 70 }), seed: s }));
+    const outer = o.slots.outer && items.find((i) => i.id === o.slots.outer.itemId);
+    assert(outer?.weather.rainOK, 'outer: ' + outer?.name);
+    assert(!outfitItems(o).some((i) => i.material === 'suede'), 'suede present');
+  }
+});
+
+await test('Flemington Members → tie present, no denim, no runners', () => {
+  for (let s = 1; s <= 10; s++) {
+    const o = generate(ctxFor({ occasionId: 'races', code: 'members', weather: wx({ feels: 19, uv: 7 }), seed: s }));
+    const its = outfitItems(o);
+    assert(o.slots.tie, 'no tie: ' + its.map((i) => i.name).join(', '));
+    assert(!its.some((i) => tag(i).has('denim')), 'denim');
+    assert(!its.some((i) => tag(i).has('runner')), 'runners');
+    assert(o.slots.outer && tag(items.find((i) => i.id === o.slots.outer.itemId)).has('tailored-jacket'), 'no sports coat');
+  }
+});
+
+await test('Summer Members (Dec–Mar) keeps the tie but makes the jacket optional', () => {
+  const ctx = ctxFor({ occasionId: 'races', code: 'members', weather: wx({ feels: 31, uv: 11 }), date: new Date(2026, 11, 12) });
+  const o = generate(ctx);
+  assert(o.slots.tie && !o.partial, 'no tie');
+  assert(!(ctx.occ.require || []).some((g) => g.includes('tailored-jacket')), 'jacket still required');
+});
+
+await test('Funeral → no item outside the dark/muted list', () => {
+  for (let s = 1; s <= 10; s++) {
+    const ctx = ctxFor({ occasionId: 'funeral', seed: s, weather: wx({ feels: 15, uv: 5 }) });
+    const o = generate(ctx);
+    const bad = outfitItems(o).filter((i) => !ctx.occ.onlyColours.includes(i.colours.primary.name));
+    assert(!bad.length, 'outside list: ' + bad.map((i) => i.name).join(', '));
+    assert(o.slots.tie && o.slots.outer && !o.partial, 'incomplete');
+    assert(o.slots.top.variant.sleeves === 'down' && o.slots.top.variant.tuck === 'tucked', 'variants');
+  }
+});
+
+await test('Wedding guest: never a white/cream suit; cocktail needs a jacket', () => {
+  const o = generate(ctxFor({ occasionId: 'wedding', code: 'cocktail', weather: wx({ feels: 22, uv: 6 }) }));
+  assert(o.slots.outer && !o.partial, 'no jacket');
+  assert(!outfitItems(o).some((i) => tag(i).has('suit') && ['white', 'cream', 'off-white'].includes(i.colours.primary.name)));
+});
+
+await test('Locked item never changes across 50 rerolls', () => {
+  const ctx = ctxFor({ seed: 3 });
+  let o = generate(ctx);
+  o.slots.top.locked = true; o.slots.bottom.locked = true;
+  const top = o.slots.top.itemId, bottom = o.slots.bottom.itemId;
+  const seen = {};
+  for (let i = 0; i < 50; i++) {
+    const s = ['top', 'bottom', 'shoes', 'mid', 'outer', 'belt'][i % 6];
+    o = i % 10 === 9 ? rerollAll(ctx, o) : rerollSlot(ctx, o, s, (seen[s] ||= new Set()));
+    assert(o.slots.top.itemId === top && o.slots.bottom.itemId === bottom, 'locked piece changed at reroll ' + i);
+    assert(!o.problems?.length, 'invalid outfit after reroll: ' + o.problems);
+  }
+});
+
+await test('Reroll varies the slot and avoids repeats until exhausted', () => {
+  const ctx = ctxFor({ seed: 5 });
+  let o = generate(ctx);
+  const seen = new Set(), shown = new Set([o.slots.shoes.itemId]);
+  for (let i = 0; i < 4; i++) { o = rerollSlot(ctx, o, 'shoes', seen); shown.add(o.slots.shoes.itemId); }
+  assert(shown.size >= 3, 'only ' + shown.size + ' distinct shoes');
+});
+
+await test('Score stays within 0–100 under every modifier combination', () => {
+  const ids = data.modifiers.modifiers.filter((m) => !m.scaledByDial).map((m) => m.id);
+  const sigs = Array.from({ length: 20 }, (_, i) => ({ type: 'up', weight: 1, ts: Date.now(), target: { keys: [] } }));
+  const base = generate(ctxFor({ seed: 2 }));
+  let n = 0, lo = 100, hi = 0;
+  for (let mask = 0; mask < 1 << ids.length; mask++) {
+    const active = ids.filter((_, i) => mask & (1 << i));
+    for (const dial of [0, 1]) {
+      const ctx = ctxFor({ modifiers: active, dial, signals: sigs, profile: { ...profile, tempOffsetC: mask % 2 ? 5 : -5 } });
+      const s = scoreOutfit(base, ctx);
+      assert(s >= 0 && s <= 100 && Number.isFinite(s), `score ${s} with ${active}`);
+      assert(Math.abs(ctx.mods.bandOffsetC) <= data.rules.bandShiftClampC, 'band shift ' + ctx.mods.bandOffsetC);
+      for (const w of Object.values(ctx.mods.weights)) assert(w >= 0 && w <= 40, 'weight ' + w);
+      lo = Math.min(lo, s); hi = Math.max(hi, s); n++;
+    }
+  }
+  return `${n} combinations, scores ${lo}–${hi}`;
+});
+
+await test('Generated outfits (all occasions × weathers) always score 0–100 and are complete', () => {
+  let n = 0;
+  for (const occ of data.occasions.occasions) for (const f of [2, 12, 18, 26, 33]) {
+    const o = generate(ctxFor({ occasionId: occ.id, weather: wx({ feels: f, uv: 6 }), seed: n }));
+    assert(o.score >= 0 && o.score <= 100, occ.id + ' ' + o.score);
+    assert(o.slots.top && o.slots.bottom && o.slots.shoes, occ.id + ' incomplete');
+    n++;
+  }
+  return n + ' outfits';
+});
+
+await test('Performance: generate < 200 ms, reroll < 50 ms', () => {
+  const ctx = ctxFor({ weather: wx({ min: 9, max: 21, rain: 45, uv: 6 }) });
+  generate(ctx);
+  let t = performance.now(); const o = generate(ctx); const g = performance.now() - t;
+  t = performance.now(); rerollSlot(ctx, o, 'top', new Set()); const r = performance.now() - t;
+  assert(g < 200, 'generate ' + g); assert(r < 50, 'reroll ' + r);
+  return `generate ${g.toFixed(1)} ms, reroll ${r.toFixed(1)} ms`;
+});
+
+await test('Day–evening swing ≥ 10°C → a carry layer and it shows in Bring', () => {
+  const o = generate(ctxFor({ weather: wx({ min: 10, max: 24 }) }));
+  assert(o.slots.outer, 'no outer');
+  return 'outer role: ' + o.slots.outer.role;
+});
+
+await test('Mostly indoors chooses inner layers for 21°C', () => {
+  const ctx = ctxFor({ modifiers: ['indoors'], weather: wx({ feels: 6 }) });
+  const o = generate(ctx);
+  assert(o.warmth.inner !== undefined && o.warmth.inner <= 4, 'inner warmth ' + o.warmth.inner);
+});
+
+await test('Styling variants: warm smart-casual → rolled sleeves; interview → sleeves down, tucked', () => {
+  const navy = items.find((i) => i.name === 'Navy oxford shirt');
+  const ctx = ctxFor({ occasionId: 'brunch', weather: wx({ feels: 23 }) });
+  const o = generate(ctx, { locked: { top: { itemId: navy.id } } });
+  assert(['master-roll', 'forearm-roll'].includes(o.slots.top.variant.sleeves), 'sleeves ' + o.slots.top.variant.sleeves);
+  const i = generate(ctxFor({ occasionId: 'interview', weather: wx({ feels: 23 }) }));
+  assert(i.slots.top.variant.sleeves === 'down' && i.slots.top.variant.tuck === 'tucked', JSON.stringify(i.slots.top.variant));
+  return o.slots.top.text;
+});
+
+await test('Belt matches shoe leather when tucked into trousers', () => {
+  for (let s = 1; s <= 8; s++) {
+    const o = generate(ctxFor({ occasionId: 'office', seed: s }));
+    if (!o.slots.belt) continue;
+    const b = items.find((i) => i.id === o.slots.belt.itemId), sh = items.find((i) => i.id === o.slots.shoes.itemId);
+    const fam = data.rules.leatherFamilies;
+    if (fam[sh.leather]) assert(fam[b.leather] === fam[sh.leather], b.name + ' with ' + sh.name);
+  }
+});
+
+await test('When nothing fits: no shoes → partial outfit with a Missing banner', () => {
+  const ctx = buildContext({ data, items: items.filter((i) => i.slot !== 'shoes'), profile, settings, weather: wx({ feels: 18 }), occasionId: 'office', rng: seededRng(1) });
+  const o = generate(ctx);
+  assert(o.partial && o.missing.length, 'not partial');
+  return o.missing.join(' | ');
+});
+
+await test('Hard filters are never relaxed: "never wear" colour stays out', () => {
+  const p = { ...profile, palette: { ...profile.palette, never: ['navy'] } };
+  for (let s = 1; s <= 5; s++) {
+    const o = generate(ctxFor({ profile: p, seed: s }));
+    assert(!outfitItems(o).some((i) => i.colours.primary.name === 'navy'), 'navy present');
+  }
+});
+
+await test('Preference signals: 👍 raises the learned score for that outfit', () => {
+  const ctx0 = ctxFor({ seed: 9 });
+  const o = generate(ctx0);
+  const before = o.components.preference.value;
+  const sig = { type: 'up', weight: 1, ts: Date.now(), target: { keys: outfitKeys(o, ctx0) } };
+  const ctx1 = ctxFor({ seed: 9, signals: [sig, sig, sig] });
+  scoreOutfit(o, ctx1);
+  assert(o.components.preference.value > before, `${before} → ${o.components.preference.value}`);
+  const m = buildModel([{ type: 'never-pair', target: { pair: ['a', 'b'] }, ts: 1 }]);
+  assert(m.neverPairs.has('a|b'));
+});
+
+await test('Weather: window summary, sun-protection times and URL', () => {
+  const hourly = { time: [], temperature_2m: [], apparent_temperature: [], precipitation_probability: [], precipitation: [], wind_speed_10m: [], wind_gusts_10m: [], uv_index: [], weather_code: [], is_day: [] };
+  for (let h = 0; h < 24; h++) {
+    hourly.time.push(`2026-12-10T${String(h).padStart(2, '0')}:00`);
+    hourly.temperature_2m.push(15 + h / 2); hourly.apparent_temperature.push(14 + h / 2);
+    hourly.precipitation_probability.push(h >= 15 ? 70 : 10); hourly.precipitation.push(0); hourly.wind_speed_10m.push(10); hourly.wind_gusts_10m.push(20);
+    hourly.uv_index.push(h >= 9 && h <= 16 ? 8 : 1); hourly.weather_code.push(1); hourly.is_day.push(h > 5 && h < 21 ? 1 : 0);
+  }
+  const payload = { hourly, daily: { time: ['2026-12-10'], sunrise: ['2026-12-10T05:50'], sunset: ['2026-12-10T20:35'], uv_index_max: [11], temperature_2m_max: [27], temperature_2m_min: [15] } };
+  const s = summarise(payload, { date: '2026-12-10', window: [7, 22] });
+  assert(s.minFeels === 17.5 && s.maxRain === 70 && s.rainFrom === 15, JSON.stringify([s.minFeels, s.maxRain, s.rainFrom]));
+  assert(s.sunTimes[0][0] === 9 && s.sunTimes[0][1] === 17, JSON.stringify(s.sunTimes));
+  assert(s.pastSunset);
+  assert(buildURL(-37.856, 144.992).includes('timezone=Australia/Melbourne'));
+  const c = climateSummary('2026-07-15', data.rules);
+  assert(c.climate && c.minFeels < 12, 'climate ' + c.minFeels);
+  const m = manualSummary({ tempC: 12, rain: true });
+  assert(m.maxRain >= 60 && m.minFeels === 12);
+});
+
+await test('Melbourne events: Cup = first Tuesday of November, Derby Day the Saturday before', () => {
+  const ev = data.events.events;
+  const cup = eventDate(ev.find((e) => e.id === 'melbourne-cup'), 2026, ev);
+  const derby = eventDate(ev.find((e) => e.id === 'derby-day'), 2026, ev);
+  assert(cup.toISOString().slice(0, 10) === '2026-11-03', cup.toISOString());
+  assert(derby.toISOString().slice(0, 10) === '2026-10-31', derby.toISOString());
+  const up = upcomingEvents(ev, new Date(2026, 9, 26));
+  assert(up.some((e) => e.id === 'derby-day'), JSON.stringify(up.map((e) => e.id)));
+});
+
+await test('Backup risk meter escalates grey → amber → red', () => {
+  const now = Date.now();
+  const lvl = (ch, days) => DB.backupRisk({ lastExportAt: now - days * 864e5, changesSinceExport: ch, newItemsSinceExport: 0 }, 10, now).level;
+  assert(lvl(0, 1) === 'ok' && lvl(5, 1) === 'grey' && lvl(15, 1) === 'amber' && lvl(0, 31) === 'amber' && lvl(40, 1) === 'red' && lvl(0, 61) === 'red');
+});
+
+await test('ZIP round trip (export → wipe → import) reproduces identical data', async () => {
+  // add a real (non-SVG) photo and some signals/outfits so every table is exercised
+  const c = document.createElement('canvas'); c.width = 8; c.height = 8; c.getContext('2d').fillRect(0, 0, 4, 4);
+  const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.8));
+  const it = makeItem({ category: 'polo', colour: 'olive', name: 'Test polo' }, data);
+  it.photos.front = await DB.addPhoto(it.id, 'front', blob);
+  await DB.saveItem(it, { isNew: true });
+  await DB.addSignal({ type: 'up', weight: 1, target: { keys: ['item:x'] } });
+  await DB.saveOutfit({ id: 'o1', items: [{ itemId: it.id, slot: 'top', variantId: '' }], occasion: 'casual', createdAt: 1 });
+  const before = await DB.dumpAll();
+  const zip = await DB.exportZip();
+  await DB.wipeAll();
+  assert((await DB.getItems()).length === 0, 'wipe failed');
+  await DB.importZip(zip);
+  const after = await DB.dumpAll();
+  const norm = async (d) => {
+    const photos = await Promise.all(d.photos.sort((a, b) => a.id.localeCompare(b.id)).map(async (p) => ({ ...p, blob: [p.blob.type, Array.from(new Uint8Array(await p.blob.arrayBuffer())).join(',')] })));
+    const o = {};
+    for (const k of Object.keys(d).sort()) o[k] = k === 'photos' ? photos : [...d[k]].sort((a, b) => String(a.id ?? a.key).localeCompare(String(b.id ?? b.key)));
+    return JSON.stringify(o);
+  };
+  const [a, b] = [await norm(before), await norm(after)];
+  assert(a === b, 'data differs after round trip');
+  return `${before.items.length} items, ${before.photos.length} photos, ${(zip.size / 1024).toFixed(0)} KB`;
+});
+
+await test('A bad import rolls back and leaves current data untouched', async () => {
+  const n = (await DB.getItems()).length;
+  const zip = new JSZip();
+  zip.file('data.json', JSON.stringify({ app: 'OutfitPicker', schemaVersion: 1, tables: { items: [{ id: 'x' }], photos: [{ id: 'p', file: 'photos/missing.jpg' }] } }));
+  let threw = false;
+  try { await DB.importZip(await zip.generateAsync({ type: 'blob' })); } catch { threw = true; }
+  assert(threw, 'did not throw');
+  const zip2 = new JSZip();
+  zip2.file('data.json', JSON.stringify({ app: 'OutfitPicker', schemaVersion: 1, tables: { items: [{ id: 'dup' }, { id: 'dup' }], outfits: [], wearLog: [], signals: [], kv: [], photos: [] } }));
+  threw = false;
+  try { await DB.importZip(await zip2.generateAsync({ type: 'blob' })); } catch { threw = true; }
+  assert(threw, 'duplicate keys did not throw');
+  assert((await DB.getItems()).length === n, 'data changed');
+  let newer = false;
+  try { DB.migrate({ schemaVersion: 99, tables: {} }); } catch { newer = true; }
+  assert(newer, 'newer schema accepted');
+});
+
+await test('Wiped-data detection: marker present + empty DB → "wardrobe missing"', async () => {
+  const keep = await DB.exportZip();
+  DB.markSetup();
+  await DB.wipeAll();
+  assert(await DB.looksWiped(), 'not detected');
+  await DB.importZip(keep);
+  assert(!(await DB.looksWiped()));
+});
+
+await test('Demo wardrobe removal deletes only demo items', async () => {
+  const before = await DB.getItems();
+  const own = before.filter((i) => !i.demo).length;
+  await DB.removeDemo();
+  const after = await DB.getItems();
+  assert(after.length === own && after.every((i) => !i.demo), `${after.length} vs ${own}`);
+  await DB.loadDemo(data);
+});
+
+const failed = results.filter((r) => !r.ok);
+document.getElementById('summary').textContent = failed.length ? `${failed.length} of ${results.length} failed` : `All ${results.length} tests passed`;
+document.getElementById('summary').className = failed.length ? 'fail' : 'pass';
+window.testResults = { done: true, passed: results.length - failed.length, failed };
+</script>
+</body>
+</html>

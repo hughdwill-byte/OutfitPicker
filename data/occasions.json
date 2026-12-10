@@ -1,0 +1,249 @@
+{
+  "_note": "Occasions (§6.2) and Australian dress codes (§7.5). Tag rules: 'require' = list of any-of groups that must appear somewhere in the outfit; 'ban' = tags (or all-of arrays) never allowed; 'slotOnly' = per-slot any-of whitelist; 'onlyColours' = hard colour list; 'prefer' = small score bonuses. Set enabled:true on an extra to show it on Today.",
+  "occasions": [
+    {
+      "id": "office",
+      "name": "Office",
+      "enabled": true,
+      "formality": [3, 4],
+      "window": "day",
+      "ban": ["shorts", "pat:graphic", "activewear", "open-shoe", "singlet", "hoodie", "runner"],
+      "require": [["collared", "knit"]],
+      "prefer": [{"match": "dress-shoe", "points": 1}, {"match": "cat:white-sneakers", "points": 0.5}, {"match": "cat:chinos", "points": 0.3}]
+    },
+    {
+      "id": "office-corporate",
+      "name": "Office — corporate",
+      "enabled": true,
+      "formality": [4, 4],
+      "window": "day",
+      "ban": ["denim", "shorts", "sneaker", "runner", "open-shoe", "pat:graphic", "activewear", "hoodie", "casual-jacket"],
+      "require": [["tailored-jacket"], ["collared"], ["leather-shoe"]]
+    },
+    {
+      "id": "uni",
+      "name": "Uni / study",
+      "enabled": true,
+      "formality": [1, 2],
+      "window": "day",
+      "prefer": [{"match": "knit", "points": 0.5}, {"match": "overshirt", "points": 0.5}],
+      "weightDeltas": {"comfort": 5}
+    },
+    {"id": "casual", "name": "Casual / errands", "enabled": true, "formality": [1, 2], "window": "day"},
+    {
+      "id": "brunch",
+      "name": "Brunch / café",
+      "enabled": true,
+      "formality": [2, 3],
+      "window": "morning",
+      "paletteMood": "darker",
+      "ban": ["activewear", "singlet"],
+      "prefer": [{"match": "knit", "points": 0.5}, {"match": "overshirt", "points": 0.5}]
+    },
+    {
+      "id": "date",
+      "name": "Date night",
+      "enabled": true,
+      "formality": [3, 4],
+      "window": "evening",
+      "paletteMood": "darker",
+      "require": [["enclosed"]],
+      "ban": ["activewear", "singlet", "open-shoe", "pat:graphic"]
+    },
+    {
+      "id": "bar",
+      "name": "Bar / pub / club",
+      "enabled": true,
+      "formality": [2, 3],
+      "window": "evening",
+      "paletteMood": "darker",
+      "require": [["enclosed"]],
+      "ban": ["thongs", "open-shoe", "singlet", "activewear"]
+    },
+    {
+      "id": "gym",
+      "name": "Gym / sport",
+      "enabled": true,
+      "formality": [1, 1],
+      "window": "day",
+      "outdoor": true,
+      "slotOnly": {
+        "top": ["activewear", "tee", "singlet"],
+        "bottom": ["activewear"],
+        "shoes": ["runner", "sneaker"],
+        "mid": ["hoodie", "sweatshirt"],
+        "outer": ["utility"]
+      },
+      "weightDeltas": {"palette": -12, "harmony": -10},
+      "shortsAnyTemp": true
+    },
+    {
+      "id": "beach",
+      "name": "Beach / pool",
+      "enabled": true,
+      "formality": [1, 1],
+      "window": "day",
+      "outdoor": true,
+      "slotOnly": {"top": ["tee", "shirt", "singlet", "polo"], "bottom": ["swim", "shorts"], "shoes": ["open-shoe", "cat:boat-shoes"]},
+      "prefer": [{"match": "swim", "points": 1}, {"match": "summer", "points": 0.5}, {"match": "open-shoe", "points": 1}],
+      "shortsAnyTemp": true
+    },
+    {
+      "id": "bbq",
+      "name": "BBQ / backyard",
+      "enabled": true,
+      "formality": [1, 2],
+      "window": "afternoon",
+      "outdoor": true,
+      "prefer": [{"match": "summer", "points": 0.5}]
+    },
+    {
+      "id": "wedding",
+      "name": "Wedding",
+      "enabled": true,
+      "formality": [3, 4],
+      "window": "afternoon",
+      "codePrompt": "What does the invitation say?",
+      "defaultCode": "cocktail",
+      "roles": true,
+      "ban": [["suit", "col:white"], ["suit", "col:cream"], ["suit", "col:off-white"], "activewear", "open-shoe", "pat:graphic", "denim", "runner", "sneaker"],
+      "codes": {
+        "black-tie": {
+          "label": "Black tie",
+          "formality": [5, 5],
+          "require": [["cat:dinner-jacket"], ["cat:dinner-trousers"], ["bow-tie"], ["dress-shoe"], ["dress-shirt"]],
+          "onlyColours": ["black", "midnight-navy", "white", "off-white"]
+        },
+        "formal": {
+          "label": "Formal / lounge suit",
+          "formality": [4, 5],
+          "require": [["suit"], ["tie"], ["dress-shirt"], ["dress-shoe"]],
+          "preferColours": ["navy", "charcoal", "mid-grey", "light-grey", "light-blue"]
+        },
+        "cocktail": {
+          "label": "Cocktail (or no code stated)",
+          "formality": [4, 4],
+          "require": [["tailored-jacket"], ["collared"], ["dress-shoe"]],
+          "prefer": [{"match": "suit", "points": 1}, {"match": "tie", "points": 0.3}],
+          "preferColours": ["stone", "light-grey", "light-blue", "navy"]
+        },
+        "smart-casual": {
+          "label": "Smart casual",
+          "formality": [3, 3],
+          "require": [["collared"], ["enclosed"]],
+          "ban": ["shorts"],
+          "prefer": [{"match": "tailored-jacket", "points": 0.5}, {"match": "mat:linen", "points": 0.3}]
+        },
+        "beach-formal": {
+          "label": "Beach formal",
+          "formality": [3, 4],
+          "ban": ["tie", "shorts"],
+          "prefer": [{"match": "mat:linen", "points": 1}, {"match": "cat:loafers", "points": 1}, {"match": "tailored-jacket", "points": 0.5}]
+        }
+      }
+    },
+    {
+      "id": "races",
+      "name": "Races",
+      "enabled": true,
+      "formality": [4, 4],
+      "window": "day",
+      "outdoor": true,
+      "codePrompt": "Which enclosure?",
+      "defaultCode": "members",
+      "codes": {
+        "members": {
+          "label": "Flemington Members",
+          "formality": [4, 5],
+          "require": [["tailored-jacket"], ["dress-shirt"], ["tie"], ["dress-shoe"], ["tailored", "shorts-tailored"]],
+          "ban": ["denim", "runner", "sneaker", "shorts-short", "casual-jacket", "pat:graphic", "activewear", "open-shoe", "hoodie"],
+          "prefer": [{"match": "suit", "points": 0.5}, {"match": "slot:pocketsquare", "points": 0.5}],
+          "seasonal": [
+            {
+              "months": [12, 1, 2, 3],
+              "label": "Summer Members (Dec–Mar)",
+              "require": [["collared"], ["tie"], ["dress-shoe"], ["tailored", "shorts-tailored"]]
+            }
+          ]
+        },
+        "general": {
+          "label": "General admission",
+          "formality": [3, 4],
+          "ban": ["activewear", "open-shoe", "pat:graphic"],
+          "prefer": [{"match": "suit", "points": 1}, {"match": "tailored-jacket", "points": 1}, {"match": "tailored", "points": 0.5}]
+        }
+      }
+    },
+    {
+      "id": "funeral",
+      "name": "Funeral",
+      "enabled": true,
+      "formality": [4, 4],
+      "window": "day",
+      "require": [["tailored-jacket"], ["dress-shirt"], ["tie"], ["dress-shoe"]],
+      "ban": ["bold-pattern", "patterned", "denim", "sneaker", "runner", "open-shoe", "casual-jacket"],
+      "slotOnly": {"top": ["dress-shirt"]},
+      "onlyColours": ["black", "charcoal", "warm-charcoal", "midnight-navy", "navy", "mid-grey", "white", "off-white", "light-blue", "espresso", "chocolate"],
+      "prefer": [{"match": "suit", "points": 1}],
+      "forceVariants": {"sleeves": "down", "tuck": "tucked", "buttons": "all"}
+    },
+    {
+      "id": "interview",
+      "name": "Job interview",
+      "enabled": true,
+      "formality": [4, 4],
+      "window": "morning",
+      "require": [["tailored-jacket"], ["collared"], ["leather-shoe"]],
+      "ban": ["denim", "sneaker", "runner", "open-shoe", "pat:graphic", "bold-pattern", "casual-jacket", "shorts"],
+      "preferColours": ["navy", "charcoal", "white", "light-blue", "midnight-navy"],
+      "forceVariants": {"sleeves": "down", "tuck": "tucked"}
+    },
+    {
+      "id": "formal-dinner",
+      "name": "Formal dinner / gala",
+      "enabled": false,
+      "formality": [4, 5],
+      "window": "evening",
+      "require": [["tailored-jacket"], ["dress-shoe"], ["dress-shirt"]],
+      "ban": ["denim", "sneaker", "open-shoe"]
+    },
+    {
+      "id": "work-party",
+      "name": "Christmas / work party",
+      "enabled": false,
+      "formality": [2, 3],
+      "window": "evening",
+      "require": [["enclosed"]],
+      "ban": ["activewear", "singlet"]
+    },
+    {"id": "footy", "name": "Footy (AFL)", "enabled": false, "formality": [1, 2], "window": "afternoon", "outdoor": true},
+    {
+      "id": "concert",
+      "name": "Concert / festival",
+      "enabled": false,
+      "formality": [1, 2],
+      "window": "evening",
+      "outdoor": true,
+      "weightDeltas": {"comfort": 5}
+    },
+    {"id": "travel", "name": "Travel day", "enabled": false, "formality": [1, 3], "window": "day", "weightDeltas": {"comfort": 10}},
+    {"id": "family-dinner", "name": "Family dinner", "enabled": false, "formality": [2, 3], "window": "evening"},
+    {
+      "id": "religious",
+      "name": "Religious service",
+      "enabled": false,
+      "formality": [3, 4],
+      "window": "morning",
+      "ban": ["shorts", "pat:graphic", "activewear", "open-shoe"]
+    },
+    {
+      "id": "wfh",
+      "name": "Work from home",
+      "enabled": false,
+      "formality": [1, 2],
+      "window": "day",
+      "indoorDefault": true,
+      "weightDeltas": {"comfort": 10}
+    }
+  ]
+}
