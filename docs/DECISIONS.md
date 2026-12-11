@@ -24,7 +24,11 @@ Where the spec was silent, ambiguous, or the build prompt and spec pulled differ
 - **Preference model:** simple Elo-style scores per item pair/outfit with 90-day decay; its weight grows with signals (5 + min(10, n/5)). The "classic ↔ adventurous" dial has no effect for formal codes or with fewer than 10 signals.
 - **Reroll** remembers outfits already shown in this session so it doesn't repeat; locked slots are never changed (tested 50×).
 - **Variants:** the generator picks built-in variants (sleeves, tuck, buttons, layer, cuff, jacket, knot) from thresholds in `rules.json`. Custom variants you add are shown on the item but not auto-picked.
-- **Bags and jewellery** are stored but not generated in v1 (the spec's slot list doesn't need them for an outfit).
+- **Bags** are stored but not generated.
+- **Glasses (optical)** are their own category; if you own any, a pair is included every day (chosen to suit the outfit). Sunglasses stay a separate "bring" item on sunny days.
+- **Watch and jewellery** metals are matched to each other and the belt buckle; a leather watch strap is matched to the shoes' leather family. Mixed metals cost a few harmony points.
+- **Short-sleeved tops** are a hard filter for occasions of formality 4+ or with forced sleeve variants (e.g. interview, funeral).
+- **Rules updates:** on start-up, categories/slots added in a new app version are added to your saved `rules`; your edits are kept.
 - **How-to cards** cover the top 5 variants: master roll, forearm roll, French tuck, collar out, cuffed trousers.
 
 ## Profile & colour

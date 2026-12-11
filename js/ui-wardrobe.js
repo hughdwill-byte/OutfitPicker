@@ -10,7 +10,7 @@ import { go } from './app.js';
 import { exportBackup, firstTenChecklist } from './ui-settings.js';
 
 const SLOT_TABS = [['all', 'All'], ['top', 'Tops'], ['mid', 'Mid'], ['outer', 'Outer'], ['bottom', 'Bottoms'], ['shoes', 'Shoes'], ['acc', 'Accessories']];
-const ACC = ['belt', 'tie', 'hat', 'sunglasses', 'scarf', 'watch', 'pocketsquare', 'bag', 'jewellery'];
+const ACC = ['belt', 'tie', 'hat', 'sunglasses', 'glasses', 'scarf', 'watch', 'pocketsquare', 'bag', 'jewellery'];
 const W = { tab: 'all', q: '', sort: 'recent', showBacks: false, f: {} };
 
 // ---------------- Grid ----------------
@@ -344,7 +344,7 @@ export async function renderItem(view, id, mode) {
         c.slot === 'bottom' ? toggle('Tailored (OK for dress codes that need tailored trousers)', it.tailored, (v) => (it.tailored = v)) : null,
         c.slot === 'outer' ? toggle('Unstructured (sleeves can be pushed)', it.unstructured, (v) => (it.unstructured = v)) : null,
         ['shoes', 'belt', 'watch', 'bag'].includes(c.slot) || it.material === 'leather' ? [h('label.field', 'Leather colour'), chips(['black', 'dark-brown', 'mid-brown', 'tan', 'burgundy', 'none'], it.leather, (v) => (it.leather = v || 'none'))] : null,
-        ['belt', 'watch', 'jewellery'].includes(c.slot) ? [h('label.field', 'Metal'), chips(['silver', 'gold', 'gunmetal', 'none'], it.metal, (v) => (it.metal = v || 'none'))] : null,
+        ['belt', 'watch', 'jewellery', 'glasses', 'sunglasses'].includes(c.slot) ? [h('label.field', c.slot.includes('glasses') ? 'Frame metal' : 'Metal'), chips(['silver', 'gold', 'gunmetal', 'none'], it.metal, (v) => (it.metal = v || 'none'))] : null,
         ['outer', 'bottom'].includes(c.slot) && linkables.length ? [h('label.field', 'Linked suit piece'), h('select', { onchange: (e) => (it.linkedId = e.target.value || null) }, h('option', { value: '' }, 'None'), linkables.map((x) => h('option', { value: x.id, selected: it.linkedId === x.id }, x.name)))] : null),
       sec('Care & comfort', toggle('Needs ironing', it.needsIroning, (v) => (it.needsIroning = v)),
         h('label.field', 'Comfort'), chips(['itchy', 'tight-collar', 'restrictive', 'sweaty', 'easy'], it.comfort.tags, (v) => (it.comfort.tags = v), { multi: true }),

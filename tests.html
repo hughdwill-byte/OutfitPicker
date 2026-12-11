@@ -66,6 +66,17 @@ await test('Rule data loads and every demo item has a known category', async () 
   return `${items.length} demo items, ${Object.keys(data.rules.categories).length} categories, ${data.occasions.occasions.length} occasions`;
 });
 
+await test('App updates add new categories to saved rules without losing edits', async () => {
+  const r = await DB.getData('rules');
+  delete r.categories.glasses; r.slots.order = r.slots.order.filter((x) => x !== 'glasses'); r.weights.harmony = 33;
+  await DB.setKV('data:rules', r);
+  await DB.seedData();
+  const after = await DB.getData('rules');
+  assert(after.categories.glasses && after.slots.order.includes('glasses'), 'glasses not restored');
+  assert(after.weights.harmony === 33, 'user edit lost');
+  after.weights.harmony = data.rules.weights.harmony; await DB.setKV('data:rules', after);
+});
+
 await test('ΔE2000 matches the Sharma reference pair', () => {
   const d = deltaE2000([50, 2.6772, -79.7751], [50, 0, -82.7485]);
   assert(Math.abs(d - 2.0425) < 0.001, 'got ' + d);
@@ -222,7 +233,7 @@ await test('Styling variants: warm smart-casual → rolled sleeves; interview �
   const o = generate(ctx, { locked: { top: { itemId: navy.id } } });
   assert(['master-roll', 'forearm-roll'].includes(o.slots.top.variant.sleeves), 'sleeves ' + o.slots.top.variant.sleeves);
   const i = generate(ctxFor({ occasionId: 'interview', weather: wx({ feels: 23 }) }));
-  assert(i.slots.top.variant.sleeves === 'down' && i.slots.top.variant.tuck === 'tucked', JSON.stringify(i.slots.top.variant));
+  assert(i.slots.top.variant.sleeves === 'down' && i.slots.top.variant.tuck === 'tucked', items.find((x) => x.id === i.slots.top.itemId).name + ' ' + JSON.stringify(i.slots.top.variant));
   return o.slots.top.text;
 });
 
@@ -233,6 +244,22 @@ await test('Belt matches shoe leather when tucked into trousers', () => {
     const b = items.find((i) => i.id === o.slots.belt.itemId), sh = items.find((i) => i.id === o.slots.shoes.itemId);
     const fam = data.rules.leatherFamilies;
     if (fam[sh.leather]) assert(fam[b.leather] === fam[sh.leather], b.name + ' with ' + sh.name);
+  }
+});
+
+await test('Accessories: glasses every day; watch + jewellery metals agree', () => {
+  for (const occ of data.occasions.occasions.map((x) => x.id)) {
+    const o = generate(ctxFor({ occasionId: occ }));
+    assert(o.slots.glasses, 'no glasses for ' + occ);
+  }
+  const extra = [makeItem({ category: 'jewellery', name: 'Gold ring', colour: 'mustard', metal: 'gold' }, data), makeItem({ category: 'jewellery', name: 'Silver ring', colour: 'light-grey', metal: 'silver' }, data)];
+  const all = [...items, ...extra];
+  for (let s = 1; s <= 12; s++) {
+    const o = generate(buildContext({ data, items: all, profile, settings, weather: wx({ feels: 16 }), occasionId: 'office', rng: seededRng(s), date: new Date(2026, 10, 3, 8) }));
+    const get = (k) => o.slots[k] && all.find((i) => i.id === o.slots[k].itemId);
+    const w = get('watch'), j = get('jewellery');
+    assert(w && j, 'watch or jewellery missing');
+    if (w.metal !== 'none') assert(j.metal === w.metal, j.name + ' with ' + w.name);
   }
 });
 

@@ -47,6 +47,7 @@
     { "key": "black-belt", "name": "Black leather belt", "category": "belt", "shape": "belt", "colour": "black", "material": "leather", "leather": "black", "metal": "silver" },
     { "key": "navy-tie", "name": "Navy grenadine tie", "category": "tie", "shape": "tie", "colour": "navy", "material": "silk", "pattern": "texture" },
     { "key": "burgundy-tie", "name": "Burgundy tie", "category": "tie", "shape": "tie", "colour": "burgundy", "material": "silk" },
+    { "key": "glasses", "name": "Black optical frames", "category": "glasses", "shape": "sunglasses", "colour": "black" },
     { "key": "sunnies", "name": "Tortoiseshell sunglasses", "category": "sunglasses", "shape": "sunglasses", "colour": "brown" },
     { "key": "bucket", "name": "Stone bucket hat", "category": "bucket-hat", "shape": "hat", "colour": "stone", "material": "cotton" },
     { "key": "beanie", "name": "Charcoal beanie", "category": "beanie", "shape": "beanie", "colour": "charcoal", "material": "wool" },

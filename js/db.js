@@ -70,8 +70,18 @@ export async function fetchDefault(name) {
 }
 export async function seedData({ reset = [] } = {}) {
   for (const name of DATA_FILES) {
-    if (!reset.includes(name) && (await db.kv.get('data:' + name))) continue;
-    await setKV('data:' + name, await fetchDefault(name));
+    const stored = reset.includes(name) ? null : await getKV('data:' + name);
+    if (!stored) { await setKV('data:' + name, await fetchDefault(name)); continue; }
+    // Top up rules with categories/slots added in app updates, never overwriting the user's edits.
+    if (name === 'rules') {
+      const def = await fetchDefault(name).catch(() => null);
+      if (!def) continue;
+      let changed = false;
+      for (const [k, v] of Object.entries(def.categories)) if (!stored.categories[k]) { stored.categories[k] = v; changed = true; }
+      for (const [k, v] of Object.entries(def.slots.labels)) if (!stored.slots.labels[k]) { stored.slots.labels[k] = v; changed = true; }
+      if (def.slots.order.some((x) => !stored.slots.order.includes(x))) { stored.slots.order = [...def.slots.order, ...stored.slots.order.filter((x) => !def.slots.order.includes(x))]; changed = true; }
+      if (changed) await setKV('data:' + name, stored);
+    }
   }
 }
 export const getData = (name) => getKV('data:' + name);

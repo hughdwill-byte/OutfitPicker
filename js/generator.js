@@ -166,6 +166,7 @@ function hardFilterReason(it, t, ctx, { flo, fhi, never }) {
   if (['wash', 'repair', 'stored'].includes(it.availability)) return 'unavailable (' + it.availability + ')';
   if (it.availability === 'worn' && !ctx.includeWorn) return 'worn, not washed';
   if (ctx.notToday.has(it.id)) return 'not today';
+  if (it.slot === 'top' && it.sleeves === 'short' && (occ.formality[0] >= 4 || occ.forceVariants?.sleeves)) return 'short sleeves for ' + occ.label;
   for (const b of [...(occ.ban || []), ...mods.hardBans]) if (matches(t, b)) return 'banned for ' + occ.label + ': ' + [].concat(b).join(' + ');
   const only = occ.slotOnly?.[it.slot];
   if (only && !only.some((g) => matches(t, g))) return 'not suitable for ' + occ.label;
@@ -303,7 +304,7 @@ function finalise(o, ctx) {
   const { rules, weather, occ, mods } = ctx;
   const get = (s) => (o.slots[s] ? ctx.byId.get(o.slots[s].itemId) : null);
   // drop stale accessory picks that aren't locked; they're re-derived below
-  for (const s of ['belt', 'tie', 'hat', 'sunglasses', 'scarf', 'watch', 'pocketsquare']) if (o.slots[s] && !o.slots[s].locked && !o.slots[s].keep) delete o.slots[s];
+  for (const s of ['belt', 'tie', 'hat', 'sunglasses', 'scarf', 'glasses', 'watch', 'jewellery', 'pocketsquare']) if (o.slots[s] && !o.slots[s].locked && !o.slots[s].keep) delete o.slots[s];
   // Outer role: carry when it's only needed later (swing) or only for rain on a warm day.
   if (o.slots.outer && !o.slots.outer.locked) o.slots.outer.role = 'worn';
   if (o.slots.outer) {
@@ -343,10 +344,25 @@ function finalise(o, ctx) {
     const s = pick('scarf', o, ctx);
     if (s && sumWarmth(o, ctx) < ctx.band.target[1]) o.slots.scarf = { itemId: s.id };
   }
+  // Glasses: if you own optical frames you wear them every day; pick the pair that suits the outfit.
+  if (!o.slots.glasses) {
+    const g = pick('glasses', o, ctx);
+    if (g) o.slots.glasses = { itemId: g.id };
+  }
+  // Watch: metal matches the belt buckle, leather strap matches the shoes' leather family (§7.6).
+  const fam = (l) => rules.leatherFamilies[l] || null;
   if (!o.slots.watch && !skip.has('watch') && occ.formality[1] >= 2) {
-    const metal = get('belt')?.metal;
-    const w = pick('watch', o, ctx, (i) => !metal || metal === 'none' || i.metal === metal) || pick('watch', o, ctx);
+    const metal = get('belt')?.metal, shoeFam = fam(get('shoes')?.leather);
+    const metalOk = (i) => !metal || metal === 'none' || i.metal === 'none' || i.metal === metal;
+    const strapOk = (i) => !shoeFam || !fam(i.leather) || fam(i.leather) === shoeFam;
+    const w = pick('watch', o, ctx, (i) => metalOk(i) && strapOk(i)) || pick('watch', o, ctx, metalOk) || pick('watch', o, ctx);
     if (w) o.slots.watch = { itemId: w.id };
+  }
+  // Jewellery (rings, bracelets, chains): same metal as the watch or belt.
+  if (!o.slots.jewellery && !skip.has('jewellery') && occ.formality[1] >= 2) {
+    const metal = [get('watch')?.metal, get('belt')?.metal].find((m) => m && m !== 'none');
+    const j = pick('jewellery', o, ctx, (i) => !metal || i.metal === 'none' || i.metal === metal);
+    if (j) o.slots.jewellery = { itemId: j.id };
   }
   const outer = get('outer');
   if (!o.slots.pocketsquare && !skip.has('pocketsquare') && outer && ctx.tags.get(outer.id).has('tailored-jacket') && occ.formality[0] >= 4) {
@@ -540,7 +556,9 @@ function harmony(o, ctx) {
     if (fam(belt.leather) !== fam(shoes.leather) && ctx.occ.formality[0] >= 3 && !ctx.tags.get(shoes.id).has('sneaker')) { v -= 0.3; notes.push('belt and shoes are different leathers'); }
     else if (belt.leather !== shoes.leather) v -= 0.03;
   }
-  if (belt && watch && belt.metal !== 'none' && watch.metal !== 'none' && belt.metal !== watch.metal) v -= 0.05;
+  const metals = [belt, watch, get('jewellery')].filter((i) => i && i.metal && i.metal !== 'none').map((i) => i.metal);
+  if (new Set(metals).size > 1) { v -= 0.05; notes.push('mixed metals'); }
+  if (watch && shoes && fam(watch.leather) && fam(shoes.leather) && fam(watch.leather) !== fam(shoes.leather) && ctx.occ.formality[0] >= 3) v -= 0.05;
   // Overall lightness: light ↔ dark slider (0 lightest), occasion mood and season (§7.6).
   const slider = ctx.profile.sliders?.lightDark ?? 35;
   let desired = 80 - slider * 0.5;

@@ -1,7 +1,7 @@
 {
   "_note": "Editable rules. Categories (§5.1/§7.2), temperature bands (§7.3), weights (§7.7), harmony (§7.6), variant thresholds (§5.5), weather thresholds (§7.3–7.4), Melbourne climate fallback (§3.7).",
   "slots": {
-    "order": ["hat", "outer", "mid", "top", "tie", "belt", "bottom", "shoes", "scarf", "watch", "pocketsquare", "sunglasses", "bag", "jewellery"],
+    "order": ["hat", "outer", "mid", "top", "tie", "belt", "bottom", "shoes", "scarf", "glasses", "watch", "pocketsquare", "sunglasses", "bag", "jewellery"],
     "labels": {
       "top": "Base top",
       "mid": "Mid layer",
@@ -12,6 +12,7 @@
       "tie": "Tie",
       "hat": "Hat",
       "sunglasses": "Sunglasses",
+      "glasses": "Glasses",
       "scarf": "Scarf",
       "watch": "Watch",
       "pocketsquare": "Pocket square",
@@ -127,6 +128,7 @@
     "thongs": {"slot": "shoes", "label": "Thongs", "warmth": 0, "formality": [1, 1], "tags": ["open-shoe", "thongs"]},
     "belt": {"slot": "belt", "label": "Belt", "warmth": 0, "formality": [1, 5], "tags": []},
     "watch": {"slot": "watch", "label": "Watch", "warmth": 0, "formality": [1, 5], "tags": []},
+    "glasses": {"slot": "glasses", "label": "Glasses (optical)", "warmth": 0, "formality": [1, 5], "tags": []},
     "sunglasses": {"slot": "sunglasses", "label": "Sunglasses", "warmth": 0, "formality": [1, 4], "tags": []},
     "cap": {"slot": "hat", "label": "Cap", "warmth": 0, "formality": [1, 1], "tags": ["cap"]},
     "bucket-hat": {"slot": "hat", "label": "Bucket hat", "warmth": 0, "formality": [1, 2], "tags": ["sun-hat"]},
