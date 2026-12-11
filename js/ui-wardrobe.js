@@ -1,7 +1,7 @@
 // Wardrobe grid + filters + Inbox (§5.3, §8.2 #3), Add item / shop image / wardrobe sprint (§5.3),
 // item detail & edit with flip, colours, chips, variants (§5.2, §5.4, §5.5, §8.2 #4).
 import * as DB from './db.js';
-import { guessCategory, makeItem, uid } from './rules.js';
+import { guessCategory, categoryShown, makeItem, uid } from './rules.js';
 import { describeColour, extractColours, calibrationFrom, rgbToLab } from './colour.js';
 import { processPhoto, pixelsOf, sampleAt, loadImage } from './images.js';
 import { invalidateCompat, HOWTO } from './generator.js';
@@ -10,7 +10,7 @@ import { go } from './app.js';
 import { exportBackup, firstTenChecklist } from './ui-settings.js';
 
 const SLOT_TABS = [['all', 'All'], ['top', 'Tops'], ['mid', 'Mid'], ['outer', 'Outer'], ['bottom', 'Bottoms'], ['shoes', 'Shoes'], ['acc', 'Accessories']];
-const ACC = ['belt', 'tie', 'hat', 'sunglasses', 'glasses', 'scarf', 'watch', 'pocketsquare', 'bag', 'jewellery'];
+const ACC = ['belt', 'tie', 'hat', 'sunglasses', 'glasses', 'scarf', 'watch', 'pocketsquare', 'bag', 'earrings', 'necklace', 'bracelet', 'rings', 'jewellery'];
 const W = { tab: 'all', q: '', sort: 'recent', showBacks: false, f: {} };
 
 // ---------------- Grid ----------------
@@ -24,7 +24,7 @@ export async function render(view) {
   if (!items.length && !nd) {
     put(view, h('div.card', h('h2', 'Start with 10 items'), firstTenChecklist(),
       h('div.row', h('a.btn.primary', { href: '#add' }, 'Add an item'), h('a.btn', { href: '#sprint' }, 'Wardrobe sprint'),
-        h('button', { onclick: async () => { await DB.loadDemo(S.data); await reloadState(); go('wardrobe'); } }, 'Load demo wardrobe'))));
+        h('button', { onclick: async () => { await DB.loadDemo(S.data, S.profile.wardrobe); await reloadState(); go('wardrobe'); } }, 'Load demo wardrobe'))));
     return;
   }
   const search = h('input', { type: 'search', placeholder: 'Search name, colour, notes…', value: W.q, 'aria-label': 'Search', oninput: (e) => { W.q = e.target.value; draw(); } });
@@ -116,7 +116,7 @@ function applyCategoryDefaults(it, cat) {
 
 function groupCats() {
   const g = {};
-  for (const [k, c] of Object.entries(S.data.rules.categories)) (g[c.slot] ||= []).push([k, c]);
+  for (const [k, c] of Object.entries(S.data.rules.categories)) if (categoryShown(c, S.profile.wardrobe || 'men')) (g[c.slot] ||= []).push([k, c]);
   return g;
 }
 
@@ -352,7 +352,7 @@ export async function renderItem(view, id, mode) {
   }
   function draw() {
     const c = R.categories[it.category];
-    const guess = guessCategory([it.product, it.name].filter(Boolean).join(' '), S.data);
+    const guess = guessCategory([it.product, it.name].filter(Boolean).join(' '), S.data, S.profile.wardrobe || 'men');
     const fv = flipPhoto(it, { thumb: false });
     const linkables = ready().filter((x) => x.id !== it.id && x.slot !== it.slot && (x.slot === 'outer' || x.slot === 'bottom'));
     swap(editor, 
@@ -394,7 +394,7 @@ export async function renderItem(view, id, mode) {
         c.slot === 'bottom' ? toggle('Tailored (OK for dress codes that need tailored trousers)', it.tailored, (v) => (it.tailored = v)) : null,
         c.slot === 'outer' ? toggle('Unstructured (sleeves can be pushed)', it.unstructured, (v) => (it.unstructured = v)) : null,
         ['shoes', 'belt', 'watch', 'bag'].includes(c.slot) || it.material === 'leather' ? [h('label.field', 'Leather colour'), chips(['black', 'dark-brown', 'mid-brown', 'tan', 'burgundy', 'none'], it.leather, (v) => (it.leather = v || 'none'))] : null,
-        ['belt', 'watch', 'jewellery', 'glasses', 'sunglasses'].includes(c.slot) ? [h('label.field', c.slot.includes('glasses') ? 'Frame metal' : 'Metal'), chips(['silver', 'gold', 'gunmetal', 'none'], it.metal, (v) => (it.metal = v || 'none'))] : null,
+        ['belt', 'watch', 'jewellery', 'earrings', 'necklace', 'bracelet', 'rings', 'glasses', 'sunglasses'].includes(c.slot) ? [h('label.field', c.slot.includes('glasses') ? 'Frame metal' : 'Metal'), chips(['silver', 'gold', 'gunmetal', 'none'], it.metal, (v) => (it.metal = v || 'none'))] : null,
         ['outer', 'bottom'].includes(c.slot) && linkables.length ? [h('label.field', 'Linked suit piece'), h('select', { onchange: (e) => (it.linkedId = e.target.value || null) }, h('option', { value: '' }, 'None'), linkables.map((x) => h('option', { value: x.id, selected: it.linkedId === x.id }, x.name)))] : null),
       sec('Care & comfort', toggle('Needs ironing', it.needsIroning, (v) => (it.needsIroning = v)),
         h('label.field', 'Comfort'), chips(['itchy', 'tight-collar', 'restrictive', 'sweaty', 'easy'], it.comfort.tags, (v) => (it.comfort.tags = v), { multi: true }),

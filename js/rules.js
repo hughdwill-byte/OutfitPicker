@@ -68,12 +68,15 @@ export function makeItem(fields, data) {
 }
 
 // Category from a product name ("Uniqlo Oxford slim-fit shirt" → oxford-shirt). Longest keyword wins; null if none.
-export function guessCategory(text, data) {
+// Categories offered for a wardrobe ('men' | 'women'); unmarked categories are for everyone.
+export const categoryShown = (cat, audience) => !cat?.for || cat.for === audience;
+
+export function guessCategory(text, data, audience) {
   const norm = (x) => ' ' + x.toLowerCase().replace(/[^a-z0-9/]+/g, ' ').trim() + ' ';
   const t = norm(text || '');
   let best = null, len = 0;
   for (const [cat, words] of Object.entries(data.rules.categoryKeywords || {})) {
-    if (!Array.isArray(words) || !data.rules.categories[cat]) continue;
+    if (!Array.isArray(words) || !data.rules.categories[cat] || (audience && !categoryShown(data.rules.categories[cat], audience))) continue;
     for (const w of words) {
       const p = norm(w).trim();
       if (p.length > len && new RegExp(`\\b${p}(e?s)?\\b`).test(t)) { best = cat; len = p.length; }
@@ -121,7 +124,7 @@ export function isBold(item, data) {
 export const matches = (tags, m) => (Array.isArray(m) ? m.every((x) => tags.has(x)) : tags.has(m));
 
 // Occasion + dress code + season → one flat rule set (§7.5).
-export function resolveOccasion(data, occasionId, code, date = new Date()) {
+export function resolveOccasion(data, occasionId, code, date = new Date(), audience = 'men') {
   const occ = data.occasions.occasions.find((o) => o.id === occasionId) || data.occasions.occasions.find((o) => o.id === 'casual');
   const out = { ...occ, require: [...(occ.require || [])], ban: [...(occ.ban || [])], prefer: [...(occ.prefer || [])], slotOnly: { ...(occ.slotOnly || {}) }, label: occ.name };
   let c = occ.codes ? occ.codes[code || occ.defaultCode] : null;
@@ -141,6 +144,14 @@ export function resolveOccasion(data, occasionId, code, date = new Date()) {
       code: code || occ.defaultCode,
       label: `${occ.name} — ${c.label}`,
     });
+  }
+  // Women's wardrobe: occasion- then code-level changes (require/slotOnly/forceVariants replace, ban adds).
+  if (audience === 'women') for (const w of [occ.women, c?.women]) {
+    if (!w) continue;
+    if (w.require) out.require = [...w.require];
+    if (w.slotOnly) out.slotOnly = { ...w.slotOnly };
+    if (w.forceVariants) out.forceVariants = Object.keys(w.forceVariants).length ? w.forceVariants : undefined;
+    if (w.ban) out.ban = [...out.ban, ...w.ban];
   }
   out.outdoor = !!out.outdoor;
   return out;

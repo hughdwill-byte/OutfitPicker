@@ -20,7 +20,7 @@
 <ol id="list"></ol>
 <script type="module">
 import * as DB from './js/db.js';
-import { guessCategory, makeItem, combineModifiers, upcomingEvents, eventDate, itemTags } from './js/rules.js';
+import { guessCategory, categoryShown, resolveOccasion, makeItem, combineModifiers, upcomingEvents, eventDate, itemTags } from './js/rules.js';
 import { deltaE2000, extractColours, calibrationFrom, rgbToLab, hexToRgb } from './js/colour.js';
 import { buildContext, generate, rerollSlot, rerollAll, scoreOutfit, seededRng, MAIN, buildModel, outfitKeys } from './js/generator.js';
 import { summarise, manualSummary, climateSummary, buildURL } from './js/weather.js';
@@ -163,7 +163,7 @@ await test('Funeral → no item outside the dark/muted list', () => {
   for (let s = 1; s <= 10; s++) {
     const ctx = ctxFor({ occasionId: 'funeral', seed: s, weather: wx({ feels: 15, uv: 5 }) });
     const o = generate(ctx);
-    const bad = outfitItems(o).filter((i) => !ctx.occ.onlyColours.includes(i.colours.primary.name));
+    const bad = outfitItems(o).filter((i) => !['watch', 'glasses', 'earrings', 'necklace', 'bracelet', 'rings', 'jewellery'].includes(i.slot) && !ctx.occ.onlyColours.includes(i.colours.primary.name));
     assert(!bad.length, 'outside list: ' + bad.map((i) => i.name).join(', '));
     assert(o.slots.tie && o.slots.outer && !o.partial, 'incomplete');
     assert(o.slots.top.variant.sleeves === 'down' && o.slots.top.variant.tuck === 'tucked', 'variants');
@@ -283,6 +283,61 @@ await test('Accessories: glasses every day; watch + jewellery metals agree', () 
     assert(w && j, 'watch or jewellery missing');
     if (w.metal !== 'none') assert(j.metal === w.metal, j.name + ' with ' + w.name);
   }
+});
+
+// Women's wardrobe: built in memory from the demo file's women's set.
+const demoFile = await (await fetch('data/demo-wardrobe.json')).json();
+const wItems = demoFile.items.filter((d) => d.set === 'women').map((d) => makeItem({ ...d, id: 'w:' + d.key, status: 'ready' }, data));
+const wProfile = { ...profile, wardrobe: 'women' };
+const wCtx = (over = {}) => buildContext({ data, items: wItems, profile: wProfile, settings, weather: wx({ feels: 22 }), occasionId: 'casual', rng: seededRng(over.seed || 3), date: new Date(2026, 10, 3, 8), ...over });
+const isDressItem = (id) => wItems.find((i) => i.id === id).category.endsWith('-dress');
+
+await test("Women's wardrobe: every occasion and dress code gives a valid outfit; a dress never has bottoms", () => {
+  let n = 0;
+  for (const o of data.occasions.occasions) for (const code of o.codes ? Object.keys(o.codes) : [null]) for (const feels of [9, 22, 31]) {
+    const out = generate(wCtx({ occasionId: o.id, code, weather: wx({ feels }) }));
+    assert(out.score >= 0 && out.score <= 100, `${o.id}/${code} score ${out.score}`);
+    if (out.slots.top && isDressItem(out.slots.top.itemId)) assert(!out.slots.bottom, `${o.id}: dress with bottoms`);
+    assert(!out.slots.tie, `${o.id}: tie in a women's outfit`);
+    n++;
+  }
+  return n + ' outfits';
+});
+
+await test("Women's: dresses and separates both come up; black tie → maxi dress; short hems stay home when cold", () => {
+  let dress = 0, sep = 0;
+  for (let s = 1; s <= 30; s++) { const o = generate(wCtx({ occasionId: 'brunch', seed: s })); isDressItem(o.slots.top.itemId) ? dress++ : sep++; }
+  assert(dress > 0 && sep > 0, `dress ${dress}, separates ${sep}`);
+  const bt = generate(wCtx({ occasionId: 'wedding', code: 'black-tie' }));
+  assert(wItems.find((i) => i.id === bt.slots.top.itemId).category === 'maxi-dress', 'black tie top: ' + bt.slots.top.itemId);
+  for (let s = 1; s <= 10; s++) {
+    const o = generate(wCtx({ occasionId: 'casual', weather: wx({ feels: 9 }), seed: s }));
+    for (const e of Object.values(o.slots)) assert(!['mini-dress', 'short-skirt'].includes(wItems.find((i) => i.id === e.itemId).category), 'short hem at 9°C');
+  }
+  return `brunch: ${dress} dresses / ${sep} separates`;
+});
+
+await test("Women's: rerolling the top switches between a dress and separates cleanly", () => {
+  const ctx = wCtx({ occasionId: 'brunch', seed: 5 });
+  let o = generate(ctx), sawDress = false, sawSep = false;
+  for (let i = 0; i < 25; i++) {
+    o = rerollSlot(ctx, o, 'top');
+    const d = isDressItem(o.slots.top.itemId);
+    d ? (sawDress = true) : (sawSep = true);
+    assert(d ? !o.slots.bottom : !!o.slots.bottom, 'top/bottom mismatch after reroll');
+  }
+  assert(sawDress && sawSep, `dress ${sawDress}, separates ${sawSep}`);
+});
+
+await test("Men's / women's category lists and dress codes", () => {
+  const c = data.rules.categories;
+  assert(!categoryShown(c.heels, 'men') && !categoryShown(c['maxi-dress'], 'men') && categoryShown(c.jeans, 'men'), 'men see women-only items');
+  assert(!categoryShown(c.tie, 'women') && categoryShown(c.heels, 'women') && categoryShown(c.necklace, 'women'), 'women list wrong');
+  const iv = resolveOccasion(data, 'interview', null, new Date(), 'women');
+  assert(!iv.require.flat().includes('collared') && iv.ban.includes('short-hem'), JSON.stringify(iv.require));
+  assert(resolveOccasion(data, 'interview', null, new Date(), 'men').require.flat().includes('collared'), "men's interview changed");
+  assert(guessCategory('Zara satin midi dress', data, 'women') === 'midi-dress' && guessCategory('Gold hoop earrings', data, 'women') === 'earrings', 'guess');
+  assert(guessCategory('Gold hoop earrings', data, 'men') === null, 'men offered earrings');
 });
 
 await test('When nothing fits: no shoes → partial outfit with a Missing banner', () => {

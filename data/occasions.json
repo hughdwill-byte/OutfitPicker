@@ -1,8 +1,9 @@
 {
-  "_note": "Occasions (§6.2) and Australian dress codes (§7.5). Tag rules: 'require' = list of any-of groups that must appear somewhere in the outfit; 'ban' = tags (or all-of arrays) never allowed; 'slotOnly' = per-slot any-of whitelist; 'onlyColours' = hard colour list; 'prefer' = small score bonuses. Set enabled:true on an extra to show it on Today.",
+  "_note": "Occasions (§6.2) and Australian dress codes (§7.5). Tag rules: 'require' = list of any-of groups that must appear somewhere in the outfit; 'ban' = tags (or all-of arrays) never allowed; 'slotOnly' = per-slot any-of whitelist; 'onlyColours' = hard colour list; 'prefer' = small score bonuses. Set enabled:true on an extra to show it on Today. 'women' = changes used when Profile → Clothes is Women's: require/slotOnly/forceVariants replace, ban adds (basic defaults — edit to taste).",
   "occasions": [
     {
       "id": "office",
+      "women": {"require": [], "ban": ["short-hem"]},
       "name": "Office",
       "enabled": true,
       "formality": [3, 4],
@@ -13,6 +14,7 @@
     },
     {
       "id": "office-corporate",
+      "women": {"require": [["tailored-jacket"], ["enclosed"]], "ban": ["short-hem"]},
       "name": "Office — corporate",
       "enabled": true,
       "formality": [4, 4],
@@ -42,6 +44,7 @@
     },
     {
       "id": "date",
+      "women": {"require": []},
       "name": "Date night",
       "enabled": true,
       "formality": [3, 4],
@@ -79,6 +82,7 @@
     },
     {
       "id": "beach",
+      "women": {"slotOnly": {"top": ["tee", "shirt", "singlet", "polo", "sleeveless", "dress"], "bottom": ["swim", "shorts", "skirt"], "shoes": ["open-shoe", "cat:boat-shoes", "flats"]}},
       "name": "Beach / pool",
       "enabled": true,
       "formality": [1, 1],
@@ -99,6 +103,7 @@
     },
     {
       "id": "wedding",
+      "women": {"ban": [["dress", "col:white"], ["dress", "col:off-white"], ["dress", "col:cream"], ["dress", "col:ecru"]]},
       "name": "Wedding",
       "enabled": true,
       "formality": [3, 4],
@@ -109,18 +114,21 @@
       "ban": [["suit", "col:white"], ["suit", "col:cream"], ["suit", "col:off-white"], "activewear", "open-shoe", "pat:graphic", "denim", "runner", "sneaker"],
       "codes": {
         "black-tie": {
+          "women": {"require": [["long-dress"], ["dress-shoe"]]},
           "label": "Black tie",
           "formality": [5, 5],
           "require": [["cat:dinner-jacket"], ["cat:dinner-trousers"], ["bow-tie"], ["dress-shoe"], ["dress-shirt"]],
           "onlyColours": ["black", "midnight-navy", "white", "off-white"]
         },
         "formal": {
+          "women": {"require": [["dress", "suit"], ["dress-shoe"]], "ban": ["short-hem"]},
           "label": "Formal / lounge suit",
           "formality": [4, 5],
           "require": [["suit"], ["tie"], ["dress-shirt"], ["dress-shoe"]],
           "preferColours": ["navy", "charcoal", "mid-grey", "light-grey", "light-blue"]
         },
         "cocktail": {
+          "women": {"require": [["dress", "tailored-jacket", "skirt"], ["dress-shoe"]]},
           "label": "Cocktail (or no code stated)",
           "formality": [4, 4],
           "require": [["tailored-jacket"], ["collared"], ["dress-shoe"]],
@@ -128,6 +136,7 @@
           "preferColours": ["stone", "light-grey", "light-blue", "navy"]
         },
         "smart-casual": {
+          "women": {"require": []},
           "label": "Smart casual",
           "formality": [3, 3],
           "require": [["collared"], ["enclosed"]],
@@ -153,6 +162,7 @@
       "defaultCode": "members",
       "codes": {
         "members": {
+          "women": {"require": [["dress", "skirt", "tailored"], ["dress-shoe"]], "ban": ["short-hem"]},
           "label": "Flemington Members",
           "formality": [4, 5],
           "require": [["tailored-jacket"], ["dress-shirt"], ["tie"], ["dress-shoe"], ["tailored", "shorts-tailored"]],
@@ -176,6 +186,7 @@
     },
     {
       "id": "funeral",
+      "women": {"require": [["dress", "tailored-jacket", "tailored"], ["enclosed"]], "slotOnly": {}, "ban": ["short-hem"], "forceVariants": {}},
       "name": "Funeral",
       "enabled": true,
       "formality": [4, 4],
@@ -189,6 +200,7 @@
     },
     {
       "id": "interview",
+      "women": {"require": [["tailored-jacket"], ["enclosed"]], "ban": ["short-hem"], "forceVariants": {}},
       "name": "Job interview",
       "enabled": true,
       "formality": [4, 4],
@@ -200,6 +212,7 @@
     },
     {
       "id": "formal-dinner",
+      "women": {"require": [["dress", "tailored-jacket"], ["dress-shoe"]]},
       "name": "Formal dinner / gala",
       "enabled": false,
       "formality": [4, 5],
@@ -230,6 +243,7 @@
     {"id": "family-dinner", "name": "Family dinner", "enabled": false, "formality": [2, 3], "window": "evening"},
     {
       "id": "religious",
+      "women": {"ban": ["short-hem"]},
       "name": "Religious service",
       "enabled": false,
       "formality": [3, 4],

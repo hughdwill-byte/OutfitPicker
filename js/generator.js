@@ -6,6 +6,7 @@ import { hueDiff } from './colour.js';
 export const MAIN = ['top', 'bottom', 'shoes', 'mid', 'outer'];
 const BODY_WARM = ['top', 'mid', 'outer', 'bottom', 'scarf', 'hat'];
 const VISIBLE = ['outer', 'mid', 'top', 'tie', 'bottom', 'shoes', 'scarf'];
+const JEWELLERY = ['earrings', 'necklace', 'bracelet', 'rings', 'jewellery'];
 
 export function seededRng(seed = 1) {
   let a = seed >>> 0;
@@ -78,7 +79,7 @@ export function buildContext(o) {
   const { data, items, profile, settings = {}, weather, occasionId = 'casual', code = null, modifiers = [], dial = 0,
     signals = [], wearLog = [], outfits = [], date = new Date(), notToday = new Set(), rng = Math.random, event = null } = o;
   const rules = data.rules;
-  const occ = resolveOccasion(data, occasionId, code, date);
+  const occ = resolveOccasion(data, occasionId, code, date, profile.wardrobe || 'men');
   if (event?.paletteOverride) occ.preferColours = event.paletteOverride;
   if (event?.paletteBonus) occ.prefer = [...occ.prefer, ...event.paletteBonus.map((c) => ({ match: 'col:' + c, points: 0.5 }))];
   const model = buildModel(signals, date.getTime());
@@ -157,7 +158,8 @@ function preparePools(ctx) {
   }
   if (ctx.swing >= rules.weather.swingCarryRequired && pools.outer?.length) ctx.forced.add('outer');
   ctx.pools = pools;
-  if (!ctx.missing.length) for (const s of ['top', 'bottom', 'shoes']) if (!pools[s]?.length) ctx.missing.push({ slot: s, text: missingText([s], ctx) });
+  const hasDress = (pools.top || []).some((i) => ctx.tags.get(i.id).has('dress'));
+  if (!ctx.missing.length) for (const s of ['top', 'bottom', 'shoes']) if (!pools[s]?.length && !(s === 'bottom' && hasDress)) ctx.missing.push({ slot: s, text: missingText([s], ctx) });
 }
 
 function hardFilterReason(it, t, ctx, { flo, fhi, never }) {
@@ -166,18 +168,20 @@ function hardFilterReason(it, t, ctx, { flo, fhi, never }) {
   if (['wash', 'repair', 'stored'].includes(it.availability)) return 'unavailable (' + it.availability + ')';
   if (it.availability === 'worn' && !ctx.includeWorn) return 'worn, not washed';
   if (ctx.notToday.has(it.id)) return 'not today';
-  if (it.slot === 'top' && it.sleeves === 'short' && (occ.formality[0] >= 4 || occ.forceVariants?.sleeves)) return 'short sleeves for ' + occ.label;
+  if (it.slot === 'top' && it.sleeves === 'short' && !t.has('blouse') && (occ.formality[0] >= 4 || occ.forceVariants?.sleeves)) return 'short sleeves for ' + occ.label;
   for (const b of [...(occ.ban || []), ...mods.hardBans]) if (matches(t, b)) return 'banned for ' + occ.label + ': ' + [].concat(b).join(' + ');
   const only = occ.slotOnly?.[it.slot];
   if (only && !only.some((g) => matches(t, g))) return 'not suitable for ' + occ.label;
   const cols = ['primary', 'secondary', 'accent'].map((k) => it.colours[k]?.name).filter(Boolean);
-  if (occ.onlyColours && cols.slice(0, 2).some((c) => !occ.onlyColours.includes(c))) return 'colour not suitable for ' + occ.label;
+  // dress-code colour lists apply to clothes, not to watches, optical glasses or jewellery (metal and frames)
+  if (occ.onlyColours && !['watch', 'glasses', ...JEWELLERY].includes(it.slot) && cols.slice(0, 2).some((c) => !occ.onlyColours.includes(c))) return 'colour not suitable for ' + occ.label;
   if (cols.some((c) => never.has(c))) return 'a colour you never wear';
   if (ctx.rainLevel === 2 && it.weather.avoidRain) return 'not rain-safe (' + it.material + ')';
   for (const [tg, occs] of Object.entries(ctx.rules.restrictedTags || {})) if (tg[0] !== '_' && t.has(tg) && !occs.includes(occ.id)) return tg + ' only for ' + occs.join('/');
   if (t.has('shorts') && !occ.shortsAnyTemp && ctx.weather.maxFeels < ctx.rules.weather.shortsMinFeels) return 'too cold for shorts';
+  if (t.has('short-hem') && !occ.shortsAnyTemp && ctx.weather.maxFeels < (ctx.rules.weather.shortHemMinFeels ?? 14)) return 'too cold for a short hem';
   const fmax = it.backDetail === 'print' && it.slot === 'top' ? Math.min(it.formality[1], 2) : it.formality[1];
-  if (['top', 'mid', 'outer', 'bottom', 'shoes', 'tie', 'hat'].includes(it.slot) && (fmax < flo || it.formality[0] > fhi)) return 'formality outside ' + occ.label;
+  if (['top', 'mid', 'outer', 'bottom', 'shoes', 'tie', 'hat', 'bag'].includes(it.slot) && (fmax < flo || it.formality[0] > fhi)) return 'formality outside ' + occ.label;
   return null;
 }
 
@@ -231,10 +235,16 @@ function sample(list, scoreFn, ctx, k = 6) {
   return scored[0].x;
 }
 
+const isDress = (o, ctx) => !!o.slots.top && ctx.tags.get(o.slots.top.itemId).has('dress');
+
 function candidatePool(slot, o, ctx) {
   let pool = ctx.pools[slot] || [];
   const chosen = Object.values(o.slots).map((e) => e.itemId);
   pool = pool.filter((i) => !chosen.includes(i.id) && !chosen.some((c) => ctx.model.neverPairs.has(pairKey(c, i.id))));
+  // A dress is top + bottoms in one: no bottoms with a dress, no dress with bottoms.
+  if (slot === 'bottom' && isDress(o, ctx)) return [];
+  if (slot === 'top' && o.slots.bottom) pool = pool.filter((i) => !ctx.tags.get(i.id).has('dress'));
+  if (slot === 'top' && ctx.mode) pool = pool.filter((i) => ctx.tags.get(i.id).has('dress') === (ctx.mode === 'dress'));
   if (slot === 'mid') pool = pool.filter((i) => i.slot === 'mid' || (o.slots.top && ctx.tags.get(o.slots.top.itemId).has('tee')));
   // Suits: a suit/dinner jacket only goes with its own trousers (§5.1 linked sets).
   if (slot === 'outer' && o.slots.bottom) pool = pool.filter((i) => !i.linkedId || i.linkedId === o.slots.bottom.itemId);
@@ -269,7 +279,7 @@ function buildOne(ctx, locked = {}) {
   const wantMid = ctx.forced.has('mid') || (allowMid && ctx.rng() < (need >= 2 ? 0.85 : need >= 1 ? 0.55 : 0.25));
   const wantOuter = ctx.forced.has('outer') || (allowOuter && ctx.rng() < (outNeed >= 3 ? 0.9 : outNeed >= 1 ? 0.5 : ctx.swing >= ctx.rules.weather.swingCarry ? 0.6 : 0.2));
   const order = [...ctx.forced].filter((s) => MAIN.includes(s) && s !== 'top' && s !== 'bottom' && s !== 'shoes');
-  const anchor = ctx.rng() < 0.5 ? ['top', 'bottom'] : ['bottom', 'top'];
+  const anchor = ctx.rng() < 0.5 || (ctx.pools.top || []).some((i) => ctx.tags.get(i.id).has('dress')) ? ['top', 'bottom'] : ['bottom', 'top'];
   for (const s of [...order, ...anchor, 'shoes', 'mid', 'outer']) {
     if (o.slots[s]) continue;
     if (s === 'mid' && !wantMid) continue;
@@ -292,7 +302,11 @@ function satisfyFlex(o, ctx) {
       if (!o.slots[s] && ['top', 'bottom', 'shoes'].includes(s)) continue;
       if (!o.slots[s] && s === 'mid' && !(ctx.innerBand || ctx.band).mid) continue;
       const prev = o.slots[s]; delete o.slots[s];
+      // a dress may meet the requirement: let the top slot consider dresses by setting the bottoms aside
+      const prevB = s === 'top' && o.slots.bottom && !o.slots.bottom.locked ? o.slots.bottom : null;
+      if (prevB) delete o.slots.bottom;
       const it = pick(s, o, ctx, ok);
+      if (prevB && !(it && ctx.tags.get(it.id).has('dress'))) o.slots.bottom = prevB;
       if (it) { o.slots[s] = { itemId: it.id }; break; }
       if (prev) o.slots[s] = prev;
     }
@@ -304,7 +318,10 @@ function finalise(o, ctx) {
   const { rules, weather, occ, mods } = ctx;
   const get = (s) => (o.slots[s] ? ctx.byId.get(o.slots[s].itemId) : null);
   // drop stale accessory picks that aren't locked; they're re-derived below
-  for (const s of ['belt', 'tie', 'hat', 'sunglasses', 'scarf', 'glasses', 'watch', 'jewellery', 'pocketsquare']) if (o.slots[s] && !o.slots[s].locked && !o.slots[s].keep) delete o.slots[s];
+  for (const s of ['belt', 'tie', 'hat', 'sunglasses', 'scarf', 'glasses', 'watch', 'bag', ...JEWELLERY, 'pocketsquare']) if (o.slots[s] && !o.slots[s].locked && !o.slots[s].keep) delete o.slots[s];
+  // Dress ↔ separates after a reroll: a dress drops the bottoms; a top without bottoms gets some.
+  if (isDress(o, ctx) && o.slots.bottom && !o.slots.bottom.locked) delete o.slots.bottom;
+  if (o.slots.top && !o.slots.bottom && !isDress(o, ctx)) { const b = pick('bottom', o, ctx); if (b) o.slots.bottom = { itemId: b.id }; }
   // Outer role: carry when it's only needed later (swing) or only for rain on a warm day.
   if (o.slots.outer && !o.slots.outer.locked) o.slots.outer.role = 'worn';
   if (o.slots.outer) {
@@ -358,11 +375,19 @@ function finalise(o, ctx) {
     const w = pick('watch', o, ctx, (i) => metalOk(i) && strapOk(i)) || pick('watch', o, ctx, metalOk) || pick('watch', o, ctx);
     if (w) o.slots.watch = { itemId: w.id };
   }
-  // Jewellery (rings, bracelets, chains): same metal as the watch or belt.
-  if (!o.slots.jewellery && !skip.has('jewellery') && occ.formality[1] >= 2) {
-    const metal = [get('watch')?.metal, get('belt')?.metal].find((m) => m && m !== 'none');
-    const j = pick('jewellery', o, ctx, (i) => !metal || i.metal === 'none' || i.metal === metal);
-    if (j) o.slots.jewellery = { itemId: j.id };
+  // Jewellery: one of each kind you own, all in the same metal as the watch / belt / first piece chosen.
+  if (!skip.has('jewellery') && occ.formality[1] >= 2) for (const s of JEWELLERY) {
+    if (o.slots[s]) continue;
+    if ([get('watch'), ...JEWELLERY.map(get)].filter(Boolean).length >= (rules.jewelleryMax ?? 3)) break; // watch + jewellery, not everything at once
+    const metal = [get('watch'), get('belt'), ...JEWELLERY.map(get)].map((i) => i?.metal).find((m) => m && m !== 'none');
+    const j = pick(s, o, ctx, (i) => !metal || i.metal === 'none' || i.metal === metal);
+    if (j) o.slots[s] = { itemId: j.id };
+  }
+  // Bag: formality-filtered in the pools; leather matched to the shoes where possible.
+  if (!o.slots.bag) {
+    const shoeFam = fam(get('shoes')?.leather);
+    const b = pick('bag', o, ctx, (i) => !shoeFam || !fam(i.leather) || fam(i.leather) === shoeFam) || pick('bag', o, ctx);
+    if (b) o.slots.bag = { itemId: b.id };
   }
   const outer = get('outer');
   if (!o.slots.pocketsquare && !skip.has('pocketsquare') && outer && ctx.tags.get(outer.id).has('tailored-jacket') && occ.formality[0] >= 4) {
@@ -417,7 +442,7 @@ function chooseVariants(o, ctx) {
       if (t.has('collared') && t.has('shirt')) v.buttons = force.buttons || (o.slots.tie ? 'all' : casual && weather.maxFeels >= V.twoUndoneMinFeels ? 'two-undone' : 'top-undone');
     }
     if (slot === 'mid') {
-      if (t.has('knit')) v.layer = tg('top').has('collared') ? 'collar-out' : 'over-tee';
+      if (t.has('knit')) v.layer = tg('top').has('collared') ? 'collar-out' : tg('top').has('dress') ? 'over-dress' : tg('top').has('tee') ? 'over-tee' : 'over-top';
       else if (it.slot === 'top') v.layer = 'open-over-tee';
     }
     if (slot === 'bottom' && (it.category === 'jeans' || it.category === 'chinos')) {
@@ -441,7 +466,7 @@ const VT = {
   sleeves: { down: 'sleeves down', 'master-roll': 'sleeves: master roll', 'forearm-roll': 'sleeves: forearm roll', 'above-elbow': 'sleeves: above-elbow roll' },
   tuck: { tucked: 'tucked', french: 'French tuck', untucked: 'untucked' },
   buttons: { all: 'all buttons done', 'top-undone': 'top button undone', 'two-undone': 'two buttons undone' },
-  layer: { 'collar-out': 'over the shirt, collar out', 'over-tee': 'worn over a tee', 'open-over-tee': 'worn open over the tee' },
+  layer: { 'collar-out': 'over the shirt, collar out', 'over-tee': 'worn over a tee', 'over-dress': 'worn over the dress', 'over-top': 'worn over the top', 'open-over-tee': 'worn open over the tee' },
   cuff: { cuffed: 'cuffed once', full: 'full length' },
   wear: { worn: 'wear it', carry: 'carry — put on later', bring: 'bring', wear: 'wear' },
   jacket: { buttoned: 'buttoned (top button) when standing', open: 'worn open', 'sleeves-pushed': 'open, sleeves pushed' },
@@ -556,7 +581,7 @@ function harmony(o, ctx) {
     if (fam(belt.leather) !== fam(shoes.leather) && ctx.occ.formality[0] >= 3 && !ctx.tags.get(shoes.id).has('sneaker')) { v -= 0.3; notes.push('belt and shoes are different leathers'); }
     else if (belt.leather !== shoes.leather) v -= 0.03;
   }
-  const metals = [belt, watch, get('jewellery')].filter((i) => i && i.metal && i.metal !== 'none').map((i) => i.metal);
+  const metals = [belt, watch, ...JEWELLERY.map(get)].filter((i) => i && i.metal && i.metal !== 'none').map((i) => i.metal);
   if (new Set(metals).size > 1) { v -= 0.05; notes.push('mixed metals'); }
   if (watch && shoes && fam(watch.leather) && fam(shoes.leather) && fam(watch.leather) !== fam(shoes.leather) && ctx.occ.formality[0] >= 3) v -= 0.05;
   // Overall lightness: light ↔ dark slider (0 lightest), occasion mood and season (§7.6).
@@ -683,7 +708,7 @@ function styleScore(o, ctx) {
 // ---------------- Validity, explanations ----------------
 function validate(o, ctx) {
   const problems = [];
-  for (const s of ['top', 'bottom', 'shoes']) if (!o.slots[s]) problems.push('no ' + s);
+  for (const s of ['top', 'bottom', 'shoes']) if (!o.slots[s] && !(s === 'bottom' && isDress(o, ctx))) problems.push('no ' + s);
   for (const s of ctx.forced) if (ctx.pools[s]?.length && !o.slots[s]) problems.push('no ' + s);
   for (const g of ctx.occ.require || []) {
     if (!Object.values(o.slots).some((e) => g.some((x) => matches(ctx.tags.get(e.itemId), x)))) problems.push('needs ' + g.join(' or '));
@@ -730,7 +755,8 @@ function explain(o, ctx) {
   o.warnings = [...new Set(warnings)];
   o.bring = bring;
   o.applied = ctx.mods.applied;
-  o.tip = (o.slots.bottom && ctx.tags.get(o.slots.bottom.itemId).has('tailored')) ? 'Socks: match your trousers' : 'Socks: no-show or anything goes';
+  const bt = o.slots.bottom && ctx.tags.get(o.slots.bottom.itemId);
+  o.tip = isDress(o, ctx) || bt?.has('skirt') ? null : bt?.has('tailored') ? 'Socks: match your trousers' : 'Socks: no-show or anything goes';
   return o;
 }
 
@@ -742,7 +768,19 @@ function evaluate(o, ctx) {
 }
 
 // Generate: best outfit + 2 alternates. `locked` = {slot: {itemId, override?}}. Applies §7.11 relaxation.
-export function generate(ctx, { locked = {}, count } = {}) {
+// Dress or separates is decided up front, in proportion to how many of each fit the occasion:
+// left to scoring, a one-piece outfit nearly always wins on harmony (fewer colours).
+export function generate(ctx, opts = {}) {
+  const tops = ctx.pools.top || [];
+  const nDress = tops.filter((i) => ctx.tags.get(i.id).has('dress')).length;
+  if (nDress && nDress < tops.length && !opts.locked?.top && !opts.locked?.bottom) {
+    ctx.mode = ctx.rng() < nDress / tops.length ? 'dress' : 'separates';
+    try { const r = generateWith(ctx, opts); if (!r.partial) return r; } finally { ctx.mode = null; }
+  }
+  return generateWith(ctx, opts);
+}
+
+function generateWith(ctx, { locked = {}, count } = {}) {
   const n = count || ctx.rules.candidates;
   const relaxSteps = ['ignored variety', 'ignored palette & trends', 'relaxed pattern rules', 'widened formality ±1'];
   for (ctx.relax = 0; ctx.relax <= 4; ctx.relax++) {
@@ -788,6 +826,8 @@ export function rerollSlot(ctx, outfit, slot, seen = new Set()) {
     // allow switching into a suit: the reroll may bring the suit trousers along
     for (const it of ctx.pools.outer || []) if (it.linkedId && it.linkedId !== base.slots.bottom.itemId && ctx.pools.bottom?.some((b) => b.id === it.linkedId)) opts.push({ itemId: it.id, bringBottom: it.linkedId });
   }
+  if (slot === 'top' && base.slots.bottom && !base.slots.bottom.locked)
+    for (const it of ctx.pools.top || []) if (ctx.tags.get(it.id).has('dress')) opts.push({ itemId: it.id, dropBottom: true });
   // variant alternatives for the current item (e.g. sleeves down ↔ rolled)
   if (cur) {
     const it = ctx.byId.get(cur.itemId);
@@ -803,6 +843,7 @@ export function rerollSlot(ctx, outfit, slot, seen = new Set()) {
     const o = { id: base.id, slots: Object.fromEntries(Object.entries(base.slots).map(([k, v]) => [k, { ...v }])) };
     o.slots[slot] = { itemId: e.itemId, override: e.override, keep: !MAIN.includes(slot) };
     if (e.bringBottom) o.slots.bottom = { itemId: e.bringBottom };
+    if (e.dropBottom) delete o.slots.bottom;
     // a linked suit jacket can't stay with new trousers: drop it (unless locked, then this option is invalid)
     if (slot === 'bottom' && o.slots.outer) {
       const j = ctx.byId.get(o.slots.outer.itemId);

@@ -35,6 +35,9 @@ export async function render(view) {
   const pal = p.palette;
   put(view, 
     h('h1', 'Profile & colouring'),
+    h('section.card', h('h2', 'Clothes'),
+      h('p.muted', 'Shows only the clothing types you wear, and uses the matching dress codes.'),
+      chips([['men', 'Men’s'], ['women', 'Women’s']], p.wardrobe || 'men', async (v) => { if (v) { await save({ wardrobe: v }); go('profile'); } })),
     h('section.card', h('h2', 'My colouring'),
       h('label.field', 'Hair'), chips(HAIR, p.hair, (v) => v && save({ hair: v })),
       h('label.field', 'Eyes'), chips(EYES, p.eyes, (v) => v && save({ eyes: v })),

@@ -56,3 +56,14 @@ Where the spec was silent, ambiguous, or the build prompt and spec pulled differ
 - No background removal; the Add screen explains how to lift the subject in iOS Photos first.
 - Service worker uses stale-while-revalidate for app files, so an update shows on the second launch.
 - Desktop layout is a simple sidebar + two-column split, not a separate design.
+
+## Women's wardrobe
+
+- **Profile → Clothes: Men's / Women's.** Categories marked `"for": "men"` or `"for": "women"` in `rules.json` are hidden from the other list; unmarked ones (jeans, tees, coats, sneakers, necklaces…) are for everyone. Items you already own are never filtered out of outfits.
+- **Dresses** are `top`-slot items tagged `dress`: a dress replaces top + bottoms. Whether today is a dress day or a separates day is decided up front, in proportion to how many of each suit the occasion; left to scoring, a one-piece outfit nearly always wins on colour harmony. Rerolling the top can switch between the two.
+- **Women's dress codes** are a `women` block on occasions/codes in `occasions.json` (require/slotOnly/forceVariants replace, ban adds). They are simple defaults I wrote (e.g. black tie → a long dress + dress shoes; interview → tailored jacket + closed shoes; no short hems at formal events); **check and edit to taste**.
+- **Short hems** (mini dress, short skirt) are left out below 14 °C feels-like (`shortHemMinFeels`), lower than shorts because of tights.
+- **Jewellery:** earrings, necklace, bracelet, rings and "other" are separate slots; at most 3 pieces including the watch (`jewelleryMax`), all one metal. Watches, optical glasses and jewellery are exempt from dress-code colour lists (e.g. gold at a funeral is fine).
+- **Bags** are now suggested when you own one: clutch for formal, handbag for most things, "bag / backpack" only up to smart casual.
+- **Existing installs** get the new categories and women's dress codes added to their saved rules on start-up; their own edits are kept.
+

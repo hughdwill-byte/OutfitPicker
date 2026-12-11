@@ -49,6 +49,7 @@ export const DEFAULT_SETTINGS = {
   location: { name: 'Windsor VIC', lat: -37.856, lon: 144.992 }, // verify (§3.2: approximate)
 };
 export const DEFAULT_PROFILE = {
+  wardrobe: 'men', // 'men' | 'women': which clothing categories are offered, and dress-code variants
   hair: 'medium-brown', eyes: 'medium-brown', skin: 'medium-deep', undertone: { value: 'olive', confidence: 'low', provisional: true },
   seasonalTan: false, contrast: 'medium', sliders: { classicTrend: 40, mutedBold: 35, minimalLayered: 50, lightDark: 35 },
   paletteId: 'neutral-warm-olive', palette: null, tempOffsetC: 0, quiz: {}, drape: {}, selfiePhotoId: null,
@@ -81,6 +82,19 @@ export async function seedData({ reset = [] } = {}) {
       for (const [k, v] of Object.entries(def.categories)) if (!stored.categories[k]) { stored.categories[k] = v; changed = true; }
       for (const [k, v] of Object.entries(def.slots.labels)) if (!stored.slots.labels[k]) { stored.slots.labels[k] = v; changed = true; }
       if (def.slots.order.some((x) => !stored.slots.order.includes(x))) { stored.slots.order = [...def.slots.order, ...stored.slots.order.filter((x) => !def.slots.order.includes(x))]; changed = true; }
+      if (changed) await setKV('data:' + name, stored);
+    }
+    // Occasions: add new occasions and women's dress-code variants without touching the user's edits.
+    if (name === 'occasions') {
+      const def = await fetchDefault(name).catch(() => null);
+      if (!def) continue;
+      let changed = false;
+      for (const d of def.occasions) {
+        const o = stored.occasions.find((x) => x.id === d.id);
+        if (!o) { stored.occasions.push(d); changed = true; continue; }
+        if (d.women && !o.women) { o.women = d.women; changed = true; }
+        for (const [k, c] of Object.entries(d.codes || {})) if (c.women && o.codes?.[k] && !o.codes[k].women) { o.codes[k].women = c.women; changed = true; }
+      }
       if (changed) await setKV('data:' + name, stored);
     }
   }
@@ -237,8 +251,9 @@ export async function wipeAll() {
 }
 
 // ---- demo wardrobe (§9.1) ----
-export async function loadDemo(data) {
+export async function loadDemo(data, audience = 'men') {
   const demo = await fetchDefault('demo-wardrobe');
+  demo.items = demo.items.filter((d) => (d.set || 'men') === audience);
   const templates = {};
   const sw = data.swatches.swatches;
   for (const d of demo.items) {

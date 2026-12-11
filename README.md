@@ -35,9 +35,9 @@ The app reminds you about this, and won't let you add photos until it's installe
 
 ## 3. First run
 
-The welcome flow takes a few minutes: your colouring (skin, hair, eyes), a short undertone quiz, an optional "selfie drape test", and 5 quick "which outfit do you prefer?" duels.
+The welcome flow first asks whether you wear **men’s or women’s** clothes (change it any time in **Profile → Clothes**). That decides which clothing types you're offered when adding items and which dress-code rules are used. Then it takes a few minutes: your colouring (skin, hair, eyes), a short undertone quiz, an optional "selfie drape test", and 5 quick "which outfit do you prefer?" duels.
 
-Not ready to photograph your clothes? **Settings → Demo wardrobe → Load demo wardrobe** gives you about 45 placeholder items to try everything. **Remove demo items** later deletes only those.
+Not ready to photograph your clothes? **Settings → Demo wardrobe → Load demo wardrobe** gives you about 45 placeholder items (a men's or women's set, matching your choice) to try everything. **Remove demo items** later deletes only those.
 
 ## 4. Adding clothes
 

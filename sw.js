@@ -1,6 +1,6 @@
 // Service worker: caches the app shell for offline use (§3.1). Weather requests go straight to the network;
 // the app keeps its own weather cache in IndexedDB.
-const VERSION = 'outfitpicker-v1';
+const VERSION = 'outfitpicker-v2';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/db.js', 'js/rules.js', 'js/colour.js', 'js/images.js', 'js/weather.js', 'js/generator.js',
@@ -8,7 +8,7 @@ const SHELL = [
   'vendor/dexie.min.js', 'vendor/jszip.min.js',
   'data/rules.json', 'data/occasions.json', 'data/modifiers.json', 'data/palettes.json', 'data/swatches.json', 'data/events.json', 'data/demo-wardrobe.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
-  ...['tee', 'shirt', 'shirt-short', 'polo', 'knit', 'blazer', 'coat', 'jacket', 'trousers', 'shorts', 'boot', 'sneaker', 'shoe', 'slide', 'belt', 'tie', 'sunglasses', 'hat', 'beanie', 'scarf', 'watch', 'square'].map((s) => `img/demo/${s}.svg`),
+  ...['tee', 'shirt', 'shirt-short', 'polo', 'knit', 'blazer', 'coat', 'jacket', 'trousers', 'shorts', 'boot', 'sneaker', 'shoe', 'slide', 'belt', 'tie', 'sunglasses', 'hat', 'beanie', 'scarf', 'watch', 'square', 'dress', 'dress-short', 'dress-long', 'skirt-long', 'skirt-short', 'top-sleeveless', 'heel', 'flat', 'handbag', 'clutch', 'earrings', 'necklace', 'ring', 'bracelet'].map((s) => `img/demo/${s}.svg`),
   ...[['master-roll', 4], ['forearm-roll', 4], ['french', 3], ['collar-out', 4], ['cuffed', 3]].flatMap(([k, n]) => Array.from({ length: n }, (_, i) => `img/howto/${k}-${i + 1}.svg`)),
 ];
 

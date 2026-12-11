@@ -66,7 +66,7 @@ export async function render(view) {
   if (!ready().length) {
     put(view, h('h1', 'Today'), h('div.card', h('h2', 'Add your clothes to get outfits'), firstTenChecklist(),
       h('div.row', h('a.btn.primary', { href: '#add' }, 'Add an item'), h('a.btn', { href: '#sprint' }, 'Wardrobe sprint'),
-        h('button', { onclick: async () => { await DB.loadDemo(S.data); await reloadState(); go('today'); } }, 'Try the demo wardrobe'))),
+        h('button', { onclick: async () => { await DB.loadDemo(S.data, S.profile.wardrobe); await reloadState(); go('today'); } }, 'Try the demo wardrobe'))),
       S.items.some((i) => i.status === 'draft') ? h('p', h('a', { href: '#inbox' }, 'Confirm the drafts in your Inbox')) : null);
     return;
   }
@@ -285,7 +285,7 @@ function slotCard(slot, e) {
   const how = e.howto?.length ? e.howto.map((k) => h('a', { href: `#howto/${k}/${it.id}` }, '?')) : [];
   const card = h('article.ocard' + (e.locked ? '.locked' : '') + (T.entering === slot || T.entering === 'all' ? '.entering' : ''), { tabindex: 0, 'aria-label': `${S.data.rules.slots.labels[slot]}: ${it.name}${e.locked ? ', locked' : ''}`, onfocus: () => (T.lastSlot = slot) },
     fv,
-    h('div.meta', h('div.slot', S.data.rules.slots.labels[slot], e.role && e.role !== 'worn' && e.role !== 'wear' ? h('span.badge', e.role === 'carry' ? 'carry' : 'bring') : null),
+    h('div.meta', h('div.slot', slot === 'top' && S.data.rules.categories[it.category]?.tags.includes('dress') ? 'Dress' : S.data.rules.slots.labels[slot], e.role && e.role !== 'worn' && e.role !== 'wear' ? h('span.badge', e.role === 'carry' ? 'carry' : 'bring') : null),
       h('div.name', it.name), e.text ? h('div.how', e.text, ' ', ...how.map((a) => [a, ' '])) : null),
     h('div.acts',
       h('button', { 'aria-label': (e.locked ? 'Unlock ' : 'Lock ') + it.name, 'aria-pressed': String(!!e.locked), onclick: () => toggleLock(slot) }, e.locked ? '🔒' : '🔓'),

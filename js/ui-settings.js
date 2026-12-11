@@ -91,7 +91,7 @@ export async function render(view) {
       h('h2', 'Demo wardrobe'),
       h('p.muted', 'About 45 placeholder items to try the generator before photographing your clothes. Removing them deletes only demo items.'),
       h('div.row',
-        h('button', { onclick: async () => { const n = await DB.loadDemo(S.data); await reloadState(); toast(`Loaded ${n} demo items`); go('settings'); } }, 'Load demo wardrobe'),
+        h('button', { onclick: async () => { const n = await DB.loadDemo(S.data, S.profile.wardrobe); await reloadState(); toast(`Loaded ${n} demo items`); go('settings'); } }, 'Load demo wardrobe'),
         h('button', { onclick: async () => { const n = await DB.removeDemo(); await reloadState(); toast(`Removed ${n} demo items`); go('settings'); } }, 'Remove demo items'))),
     h('section.card',
       h('h2', 'Advanced'),
@@ -146,7 +146,9 @@ export async function renderWelcome(view, step = '1') {
         h('ol', h('li', 'Tap the Share button ', h('b', '⎙'), ' in Safari’s toolbar.'), h('li', 'Choose ', h('b', 'Add to Home Screen'), '.'), h('li', 'Open ', h('b', 'OutfitPicker'), ' from your Home Screen and continue there.')),
         h('p.muted', 'Anything you add in this Safari tab will not appear in the Home Screen app.'),
         h('button', { onclick: () => next(3) }, 'Continue in Safari anyway')],
-    3: () => [h('h1', 'Your colouring'), h('p', 'Starting values (edit any time in Profile):'),
+    3: () => [h('h1', 'Your clothes'), h('p', 'Which clothes do you wear? This sets the clothing types and dress codes (change any time in Profile).'),
+      chips([['men', 'Men’s'], ['women', 'Women’s']], p.wardrobe || 'men', async (v) => { if (v) { S.profile = await DB.saveProfile({ wardrobe: v }); } }),
+      h('h2', 'Your colouring'), h('p', 'Starting values (edit any time in Profile):'),
       h('ul', h('li', `Hair: ${p.hair.replace(/-/g, ' ')} · Eyes: ${p.eyes.replace(/-/g, ' ')}`), h('li', `Skin: ${p.skin.replace(/-/g, ' ')} (tanned/olive)`), h('li', 'Undertone: olive — warm vs cool not known yet'), h('li', 'Contrast: medium · Light ↔ dark: 35 (leaning lighter)')),
       h('div.row', h('button.primary', { onclick: () => next(4) }, 'Looks right'), h('a.btn', { href: '#profile' }, 'Edit profile'))],
     4: () => [h('h1', 'Undertone quiz'), h('p', 'Two minutes in daylight, no filters. It decides warm-olive vs cool-olive and tunes your palette.'),
@@ -159,7 +161,7 @@ export async function renderWelcome(view, step = '1') {
     6: () => [h('h1', 'Your first 10 items'), h('p', 'Photograph these to get started (front, and back if it has a print or detail):'), firstTenChecklist(),
       h('div.row', h('button.primary', { onclick: () => done('add') }, 'Add first item'), h('button', { onclick: () => done('sprint') }, 'Wardrobe sprint (many at once)')),
       h('p.muted', 'Just looking? Try it with placeholder clothes:'),
-      h('button', { onclick: async () => { await DB.loadDemo(S.data); await reloadState(); await done('today'); } }, 'Load demo wardrobe')],
+      h('button', { onclick: async () => { await DB.loadDemo(S.data, S.profile.wardrobe); await reloadState(); await done('today'); } }, 'Load demo wardrobe')],
   };
   put(view, h('div.card', ...(steps[step] || steps[1])()), h('p.muted.small', `Step ${step} of 6`));
 }
