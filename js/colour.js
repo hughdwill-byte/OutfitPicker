@@ -124,39 +124,47 @@ export function calibrationFrom(rgb) {
 
 // §3.5 steps 1–4 and 7. `data` is ImageData-like {data, width, height}.
 export function extractColours({ data, width, height }, swatches, { calib, rng } = {}) {
-  const px = [];
   let hasAlpha = false;
   for (let i = 3; i < data.length; i += 4) if (data[i] < 128) { hasAlpha = true; break; }
-  const at = (x, y) => { const i = (y * width + x) * 4; return [data[i], data[i + 1], data[i + 2], data[i + 3]]; };
-  // Border colour = average of the outer 5% frame (background estimate when no transparency).
-  const bw = Math.max(1, Math.round(Math.min(width, height) * 0.05));
-  let border = null;
-  if (!hasAlpha) {
-    const acc = [0, 0, 0]; let n = 0;
-    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-      if (x < bw || y < bw || x >= width - bw || y >= height - bw) { const p = at(x, y); acc[0] += p[0]; acc[1] += p[1]; acc[2] += p[2]; n++; }
-    }
-    border = rgbToLab(acc.map((v) => v / n));
-  }
   const scale = calib || [1, 1, 1];
-  let edges = 0, prevLab = null;
+  const labAt = (x, y) => { const i = (y * width + x) * 4; return rgbToLab([0, 1, 2].map((c) => Math.min(255, data[i + c] * scale[c]))); };
+  const bw = Math.max(1, Math.round(Math.min(width, height) * 0.05));
+  const inBorder = (x, y) => x < bw || y < bw || x >= width - bw || y >= height - bw;
+  // Background = the main colours of the outer 5% frame (a floor or bed can be 2–3 colours), in the same calibrated space.
+  let bg = [];
+  if (!hasAlpha) {
+    const bpx = [];
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (inBorder(x, y)) bpx.push(labAt(x, y));
+    bg = kmeans(bpx, 3, 6, rng).filter((c) => c.count / bpx.length >= 0.15).map((c) => c.centre);
+  }
+  // The garment is usually centred: middle pixels count double.
+  const mid = (x, y) => x > width * 0.25 && x < width * 0.75 && y > height * 0.25 && y < height * 0.75;
+  const px = [];
+  let edges = 0, n = 0, prevLab = null;
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-    const p = at(x, y);
-    if (hasAlpha ? p[3] < 128 : (x < bw || y < bw || x >= width - bw || y >= height - bw)) continue;
-    const lab = rgbToLab([p[0] * scale[0], p[1] * scale[1], p[2] * scale[2]].map((v) => Math.min(255, v)));
-    if (border && deltaE2000(lab, border) < 10) continue;
+    if (hasAlpha ? data[(y * width + x) * 4 + 3] < 128 : inBorder(x, y)) continue;
+    const lab = labAt(x, y);
+    if (bg.some((b) => deltaE2000(lab, b) < 12)) continue;
     if (prevLab && deltaE2000(lab, prevLab) > 15) edges++;
-    prevLab = lab;
+    prevLab = lab; n++;
     px.push(lab);
+    if (mid(x, y)) px.push(lab);
   }
   if (!px.length) return null;
-  const clusters = kmeans(px, Math.min(4, px.length), 8, rng).filter((c) => c.count / px.length >= 0.08);
+  // Merge clusters that are just lighter/darker folds of the same colour, so "secondary" is a real second colour.
+  const merged = [];
+  for (const c of kmeans(px, Math.min(5, px.length), 8, rng)) {
+    const m = merged.find((x) => deltaE2000(x.centre, c.centre) < 12);
+    if (m) { const t = m.count + c.count; m.centre = m.centre.map((v, i) => (v * m.count + c.centre[i] * c.count) / t); m.count = t; }
+    else merged.push({ ...c });
+  }
+  const clusters = merged.sort((a, b) => b.count - a.count).filter((c) => c.count / px.length >= 0.1);
   const primary = describeColour(clusters[0].centre, swatches);
   const out = { primary };
   if (clusters[1]) out.secondary = describeColour(clusters[1].centre, swatches);
   const acc = clusters.slice(2).find((c) => deltaE2000(c.centre, clusters[0].centre) > 20);
   if (acc) out.accent = describeColour(acc.centre, swatches);
   // Pattern hint (§3.5 step 7): lots of colour edges suggests a pattern for the user to confirm.
-  out.patternHint = edges / px.length > 0.18;
+  out.patternHint = edges / n > 0.18;
   return out;
 }

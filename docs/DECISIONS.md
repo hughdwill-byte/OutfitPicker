@@ -36,7 +36,9 @@ Where the spec was silent, ambiguous, or the build prompt and spec pulled differ
 - **"Brown" hair/eyes** read as *medium brown* for contrast estimation; the auto contrast level can be overridden.
 - **Undertone quiz → palette** uses a simple weighted mapping to the three presets in `palettes.json` (warm olive, cool olive, neutral-warm olive); the palette editor lets you move any colour between roles.
 - **Colour maths** uses CIEDE2000 and k-means on downscaled pixels; white-paper calibration scales channels from the paper patch.
-- **Category guess** from a photo is a naive shape heuristic (tall → trousers, wide → shoes, otherwise tee) and is always shown as a suggestion to confirm.
+- **Category guess** comes from the product name (keywords in `rules.json` → `categoryKeywords`, longest match wins), not from the photo's shape, which was usually wrong. The Inbox offers "Same as last" for runs of similar items.
+- **Brand & product photo:** matching a photo to a brand's catalogue automatically would need a server or a paid image-search API, so it isn't done. Instead "Find online" opens a Google image search (a link the user taps; the app makes no request itself) and "Use product photo" takes a pasted or saved image as the main photo, re-reading colours from it. The user's own photo is kept as a detail photo.
+- **Colour extraction:** background = up to 3 main colours of the photo's outer frame, compared in the same calibrated colour space as the garment (previously calibration made the background survive); centre pixels count double; clusters closer than ΔE 12 (folds/shadows) are merged.
 
 ## Weather & location
 

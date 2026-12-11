@@ -100,7 +100,7 @@ export async function render(view) {
     h('section.card',
       h('h2', 'Privacy & attribution'),
       h('p', 'No accounts, analytics or trackers. Photos never leave this device unless you export them.'),
-      h('p', 'Network calls: ', h('b', 'api.open-meteo.com'), ' (weather forecast) — nothing else.'),
+      h('p', 'Network calls: ', h('b', 'api.open-meteo.com'), ' (weather forecast) — nothing else. “Find online” on an item opens a Google image search in Safari only when you tap it.'),
       h('p', h('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, 'Weather data by Open-Meteo.com'), ' (CC BY 4.0).'),
       h('p.muted', 'Dress codes (VRC, venues) and event dates change — re-check them each year.')),
     h('section.card',

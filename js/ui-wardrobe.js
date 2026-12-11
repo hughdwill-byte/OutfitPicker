@@ -1,7 +1,7 @@
 // Wardrobe grid + filters + Inbox (§5.3, §8.2 #3), Add item / shop image / wardrobe sprint (§5.3),
 // item detail & edit with flip, colours, chips, variants (§5.2, §5.4, §5.5, §8.2 #4).
 import * as DB from './db.js';
-import { makeItem, uid } from './rules.js';
+import { guessCategory, makeItem, uid } from './rules.js';
 import { describeColour, extractColours, calibrationFrom, rgbToLab } from './colour.js';
 import { processPhoto, pixelsOf, sampleAt, loadImage } from './images.js';
 import { invalidateCompat, HOWTO } from './generator.js';
@@ -38,7 +38,7 @@ export async function render(view) {
   function draw() {
     let xs = items.filter((i) => W.tab === 'all' || (W.tab === 'acc' ? ACC.includes(i.slot) : i.slot === W.tab));
     const q = W.q.toLowerCase();
-    if (q) xs = xs.filter((i) => [i.name, i.notes, i.colours.primary.name, i.category, i.material].join(' ').toLowerCase().includes(q));
+    if (q) xs = xs.filter((i) => [i.name, i.brand, i.product, i.notes, i.colours.primary.name, i.category, i.material].join(' ').toLowerCase().includes(q));
     const f = W.f;
     if (f.category?.length) xs = xs.filter((i) => f.category.includes(i.category));
     if (f.colour?.length) xs = xs.filter((i) => f.colour.includes(i.colours.primary.name));
@@ -77,10 +77,12 @@ export async function renderInbox(view) {
     h('p.muted', `${ds.length} draft${ds.length === 1 ? '' : 's'} — left out of outfits until confirmed. One tap on a category confirms.`));
   if (!ds.length) { put(view, h('p', 'All caught up ✓'), h('a.btn', { href: '#sprint' }, 'Start a wardrobe sprint')); return; }
   const it = ds[0];
+  const last = localStorage.getItem('outfitpicker:lastCategory');
+  const lastCat = last && S.data.rules.categories[last] ? last : null;
   const confirm = async (cat) => {
+    localStorage.setItem('outfitpicker:lastCategory', cat);
     applyCategoryDefaults(it, cat);
     it.status = 'ready';
-    delete it.suggested;
     await safeSave(() => DB.saveItem(it));
     invalidateCompat(it.id);
     await reloadState();
@@ -91,8 +93,9 @@ export async function renderInbox(view) {
     flipPhoto(it, { thumb: false }),
     h('p', h('b', it.name), ' ', swatch(it.colours.primary), it.colours.secondary ? [' + ', swatch(it.colours.secondary)] : null),
     it.patternHint ? h('p.muted', 'Looks patterned? Set it in More details.') : null,
-    h('p.muted', `Tap the category${it.suggested ? ` (guess: ${S.data.rules.categories[it.suggested].label})` : ''}:`),
-    ...Object.entries(groupCats()).map(([slot, cats]) => h('details', { open: slot === it.slot }, h('summary', S.data.rules.slots.labels[slot] || label(slot)), chips(cats.map(([k, c]) => [k, c.label]), null, (v) => v && confirm(v), { big: true }))),
+    lastCat ? h('button.primary', { style: { width: '100%' }, onclick: () => confirm(lastCat) }, `Same as last: ${S.data.rules.categories[lastCat].label}`) : null,
+    h('p.muted', 'Or tap the category:'),
+    ...Object.entries(groupCats()).map(([slot, cats]) => h('details', h('summary', S.data.rules.slots.labels[slot] || label(slot)), chips(cats.map(([k, c]) => [k, c.label]), null, (v) => v && confirm(v), { big: true }))),
     h('div.row', { style: { justifyContent: 'center', marginTop: '10px' } },
       h('a.btn', { href: '#item/' + it.id }, 'More details'),
       h('button', { onclick: () => moveToEnd(it.id) }, 'Skip →'),
@@ -169,9 +172,8 @@ async function createDraft(file, { crop = null, source = 'photo', askCalib = fal
   const px = await pixelsOf(full, 128);
   const cols = extractColours(px, S.data.swatches.swatches, { calib }) || { primary: describeColour('#808080', S.data.swatches.swatches) };
   const id = uid();
-  const suggested = suggestCategory(px.width, px.height);
-  const item = makeItem({ id, category: suggested, status: 'draft', source, colours: cols }, S.data);
-  item.suggested = suggested;
+  // No guess from the photo's shape (it was usually wrong): the Inbox offers "same as last" and the editor guesses from the product name.
+  const item = makeItem({ id, category: S.data.rules.categories[localStorage.getItem('outfitpicker:lastCategory')] ? localStorage.getItem('outfitpicker:lastCategory') : 'tee', status: 'draft', source, colours: cols }, S.data);
   item.patternHint = cols.patternHint;
   await safeSave(async () => {
     item.photos.front = await DB.addPhoto(id, 'front', full);
@@ -182,8 +184,19 @@ async function createDraft(file, { crop = null, source = 'photo', askCalib = fal
   return item;
 }
 
-// ponytail: naive rule-based category guess from the photo's shape (tall → trousers, wide → shoes, else tee); user confirms.
-function suggestCategory(w, hgt) { const r = hgt / w; return r > 1.5 ? 'chinos' : r < 0.7 ? 'sneakers' : 'tee'; }
+// Product photo from the clipboard (copied in Safari) or a saved image.
+function productPhotoSheet() {
+  return sheet('Use a product photo', (close) => h('div',
+    h('p.muted', 'In Safari, touch and hold the product photo → Copy (or Save to Photos), then come back here.'),
+    h('div.stack',
+      navigator.clipboard?.read ? h('button.primary', { style: { width: '100%' }, onclick: async () => {
+        try {
+          for (const ci of await navigator.clipboard.read()) { const t = ci.types.find((x) => x.startsWith('image/')); if (t) return close(await ci.getType(t)); }
+          toast('No image copied yet — copy the photo first');
+        } catch { toast('Paste not allowed — save the photo and pick it instead'); }
+      } }, '📋 Paste copied image') : null,
+      h('button', { style: { width: '100%' }, onclick: async () => { const [f] = await filePicker({}); close(f || null); } }, '🖼️ Pick saved image'))));
+}
 
 async function addBack(item, file) {
   const { full, thumb } = await processPhoto(file);
@@ -297,10 +310,39 @@ export async function renderItem(view, id, mode) {
     return h('span.stepper', h('button', { 'aria-label': 'Decrease', onclick: () => set(val - 1) }, '−'), out, h('button', { 'aria-label': 'Increase', onclick: () => set(val + 1) }, '+'));
   };
   const applyCategory = (cat) => { applyCategoryDefaults(it, cat); draw(); };
+  // Photo swaps are written straight away so a cancelled edit never points at a deleted photo.
+  const persistPhotos = async () => { const cur = await DB.getItem(it.id); if (cur) { cur.photos = it.photos; cur.colours = it.colours; cur.source = it.source; await DB.saveItem(cur); } };
+  const findOnline = () => {
+    const q = [it.brand, it.product || [label(it.colours.primary.name), R.categories[it.category].label].join(' ')].filter(Boolean).join(' ');
+    window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(q), '_blank', 'noopener');
+  };
+  const useProduct = async () => {
+    const blob = await productPhotoSheet();
+    if (!blob) return;
+    const crop = await cropSheet(blob);
+    if (crop === null) return;
+    toast('Processing photo…');
+    const { full, thumb } = await processPhoto(blob, crop);
+    // Shop photos have a clean background and true colours: no paper calibration needed.
+    const cols = extractColours(await pixelsOf(full, 128), S.data.swatches.swatches);
+    const ok = await safeSave(async () => {
+      if (it.photos.front && it.source !== 'product-image') it.photos.details = [...(it.photos.details || []), it.photos.front]; // keep your own photo
+      else await DB.deletePhoto(it.photos.front);
+      await DB.deletePhoto(it.photos.frontThumb);
+      it.photos.front = await DB.addPhoto(it.id, 'front', full);
+      it.photos.frontThumb = await DB.addPhoto(it.id, 'frontThumb', thumb);
+      it.source = 'product-image';
+      if (cols) it.colours = { primary: cols.primary, ...(cols.secondary ? { secondary: cols.secondary } : {}), ...(cols.accent ? { accent: cols.accent } : {}) };
+      await persistPhotos();
+    });
+    if (ok === null) return;
+    toast('Product photo and colours applied');
+    draw();
+  };
   async function save(andAnother = false) {
-    if (isNew && !it.nameEdited) it.name = `${label(it.colours.primary.name)} ${R.categories[it.category].label.toLowerCase()}`;
+    if (!it.nameEdited && it.product) it.name = [it.brand, it.product].filter(Boolean).join(' ');
+    else if (isNew && !it.nameEdited) it.name = `${label(it.colours.primary.name)} ${R.categories[it.category].label.toLowerCase()}`;
     it.status = 'ready';
-    delete it.suggested;
     const ok = await safeSave(() => DB.saveItem(it));
     if (ok === null) return;
     invalidateCompat(it.id);
@@ -310,6 +352,7 @@ export async function renderItem(view, id, mode) {
   }
   function draw() {
     const c = R.categories[it.category];
+    const guess = guessCategory([it.product, it.name].filter(Boolean).join(' '), S.data);
     const fv = flipPhoto(it, { thumb: false });
     const linkables = ready().filter((x) => x.id !== it.id && x.slot !== it.slot && (x.slot === 'outer' || x.slot === 'bottom'));
     swap(editor, 
@@ -317,9 +360,16 @@ export async function renderItem(view, id, mode) {
       it.source === 'product-image' && !it.photos.back ? h('div.notice', 'From a shop image — add a real photo of yours (and the back) when you can.') : null,
       h('div.photo-lg', fv), h('p.muted.small', { style: { textAlign: 'center' } }, 'Tap the photo to flip front/back'),
       h('div.row', { style: { justifyContent: 'center' } },
-        h('button', { onclick: async () => { const [f] = await filePicker({}); if (f) { const { full, thumb } = await processPhoto(f); await DB.deletePhoto(it.photos.front); await DB.deletePhoto(it.photos.frontThumb); it.photos.front = await DB.addPhoto(it.id, 'front', full); it.photos.frontThumb = await DB.addPhoto(it.id, 'frontThumb', thumb); draw(); } } }, 'Replace front'),
+        h('button', { onclick: async () => { const [f] = await filePicker({}); if (f) { const { full, thumb } = await processPhoto(f); await DB.deletePhoto(it.photos.front); await DB.deletePhoto(it.photos.frontThumb); it.photos.front = await DB.addPhoto(it.id, 'front', full); it.photos.frontThumb = await DB.addPhoto(it.id, 'frontThumb', thumb); await persistPhotos(); draw(); } } }, 'Replace front'),
         h('button', { onclick: async () => { const [f] = await filePicker({}); if (f) { await addBack(it, f); draw(); } } }, it.photos.back ? 'Replace back' : 'Add back'),
         h('button', { onclick: async () => { const [f] = await filePicker({}); if (f) { const { full } = await processPhoto(f); it.photos.details = [...(it.photos.details || []), await DB.addPhoto(it.id, 'detail', full)]; draw(); } } }, `Detail photo${it.photos.details?.length ? ` (${it.photos.details.length})` : ''}`)),
+      sec('Brand & product',
+        h('label.field', 'Brand'), h('input', { value: it.brand || '', placeholder: 'e.g. Uniqlo', autocapitalize: 'words', list: 'brand-list', 'aria-label': 'Brand', oninput: (e) => (it.brand = e.target.value) }),
+        h('datalist', { id: 'brand-list' }, [...new Set(S.items.map((x) => x.brand).filter(Boolean))].map((b) => h('option', { value: b }))),
+        h('label.field', 'Product name'), h('input', { value: it.product || '', placeholder: 'e.g. Oxford slim-fit shirt', 'aria-label': 'Product name', oninput: (e) => (it.product = e.target.value), onchange: () => draw() }),
+        guess && guess !== it.category ? h('div.notice', 'Looks like: ', h('b', R.categories[guess].label), ' ', h('button', { onclick: () => applyCategory(guess) }, 'Use this category')) : null,
+        h('div.row', { style: { marginTop: '8px' } }, h('button', { onclick: findOnline }, '🔎 Find online'), h('button.primary', { onclick: useProduct }, '🛍️ Use product photo')),
+        h('p.muted.small', 'Find online opens a Google image search in Safari (the app itself sends nothing). Copy or save the product photo, come back and tap Use product photo: it becomes the main photo and its colours replace the ones read from your photo. Your own photo is kept as a detail photo.')),
       sec('Category', ...Object.entries(groupCats()).map(([slot, cats]) => h('details', { open: slot === it.slot }, h('summary', R.slots.labels[slot] || label(slot)), chips(cats.map(([k, x]) => [k, x.label]), it.category, (v) => v && applyCategory(v), { big: true })))),
       sec('Name', h('input', { value: it.name, 'aria-label': 'Name', oninput: (e) => { it.name = e.target.value; it.nameEdited = true; } })),
       sec('Colours',

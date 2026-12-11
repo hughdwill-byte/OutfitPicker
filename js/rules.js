@@ -57,12 +57,29 @@ export function makeItem(fields, data) {
     source: fields.source || 'photo',
     demo: !!fields.demo,
     notes: fields.notes || '',
+    brand: fields.brand || '',
+    product: fields.product || '',
     photos: fields.photos || { front: null, frontThumb: null, back: null, backThumb: null, details: [] },
     lastWorn: fields.lastWorn || null,
     timesWorn: fields.timesWorn || 0,
     createdAt: fields.createdAt || now,
     updatedAt: now,
   };
+}
+
+// Category from a product name ("Uniqlo Oxford slim-fit shirt" → oxford-shirt). Longest keyword wins; null if none.
+export function guessCategory(text, data) {
+  const norm = (x) => ' ' + x.toLowerCase().replace(/[^a-z0-9/]+/g, ' ').trim() + ' ';
+  const t = norm(text || '');
+  let best = null, len = 0;
+  for (const [cat, words] of Object.entries(data.rules.categoryKeywords || {})) {
+    if (!Array.isArray(words) || !data.rules.categories[cat]) continue;
+    for (const w of words) {
+      const p = norm(w).trim();
+      if (p.length > len && new RegExp(`\\b${p}(e?s)?\\b`).test(t)) { best = cat; len = p.length; }
+    }
+  }
+  return best;
 }
 
 // Tags used by all rule matching. Category tags + derived facts, e.g. 'cat:jeans', 'mat:suede', 'col:navy'.

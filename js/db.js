@@ -77,6 +77,7 @@ export async function seedData({ reset = [] } = {}) {
       const def = await fetchDefault(name).catch(() => null);
       if (!def) continue;
       let changed = false;
+      for (const k of Object.keys(def)) if (!(k in stored)) { stored[k] = def[k]; changed = true; }
       for (const [k, v] of Object.entries(def.categories)) if (!stored.categories[k]) { stored.categories[k] = v; changed = true; }
       for (const [k, v] of Object.entries(def.slots.labels)) if (!stored.slots.labels[k]) { stored.slots.labels[k] = v; changed = true; }
       if (def.slots.order.some((x) => !stored.slots.order.includes(x))) { stored.slots.order = [...def.slots.order, ...stored.slots.order.filter((x) => !def.slots.order.includes(x))]; changed = true; }

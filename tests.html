@@ -20,7 +20,7 @@
 <ol id="list"></ol>
 <script type="module">
 import * as DB from './js/db.js';
-import { makeItem, combineModifiers, upcomingEvents, eventDate, itemTags } from './js/rules.js';
+import { guessCategory, makeItem, combineModifiers, upcomingEvents, eventDate, itemTags } from './js/rules.js';
 import { deltaE2000, extractColours, calibrationFrom, rgbToLab, hexToRgb } from './js/colour.js';
 import { buildContext, generate, rerollSlot, rerollAll, scoreOutfit, seededRng, MAIN, buildModel, outfitKeys } from './js/generator.js';
 import { summarise, manualSummary, climateSummary, buildURL } from './js/weather.js';
@@ -91,6 +91,28 @@ await test('Colour extraction ignores the background and snaps to navy', () => {
   }
   const r = extractColours({ data: buf, width: w, height: h }, data.swatches.swatches, { rng: seededRng(1) });
   assert(r.primary.name === 'navy', 'got ' + r.primary.name);
+});
+
+await test('Colours: two-tone floor + warm light + paper calibration → olive, no fake second colour', () => {
+  const w = 80, h = 80, buf = new Uint8ClampedArray(w * h * 4), cast = [1.0, 0.92, 0.8];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const inside = x > 20 && x < 60 && y > 15 && y < 65, i = (y * w + x) * 4;
+    const shade = inside && x > 40 ? 0.85 : 1; // a fold in the fabric
+    const c = inside ? hexToRgb('#556b2f').map((v) => v * shade) : (Math.floor(y / 6) % 2 ? [150, 110, 70] : [190, 150, 100]); // wood floor boards
+    for (let k = 0; k < 3; k++) buf[i + k] = c[k] * cast[k];
+    buf[i + 3] = 255;
+  }
+  const calib = calibrationFrom([250 * cast[0], 250 * cast[1], 250 * cast[2]]);
+  const r = extractColours({ data: buf, width: w, height: h }, data.swatches.swatches, { rng: seededRng(2), calib });
+  assert(['olive', 'army-green'].includes(r.primary.name), 'primary ' + r.primary.name);
+  assert(!r.secondary, 'secondary ' + r.secondary?.name);
+  return r.primary.name;
+});
+
+await test('Category guess from a product name', () => {
+  const cases = { 'Uniqlo Oxford Slim-Fit Shirt': 'oxford-shirt', 'R.M. Williams Comfort Craftsman boots': 'boots', 'Chelsea boot suede': 'chelsea-boots', 'Levi’s 511 Slim Jeans': 'jeans',
+    'Merino crew neck jumper': 'knit-crew', 'Stretch chino shorts': 'shorts-chino', 'Leather penny loafers': 'loafers', 'Oxford shoes black': 'oxfords', 'Ray-Ban Wayfarer sunglasses': 'sunglasses', 'Navy T-Shirt': 'tee', 'Something odd': null };
+  for (const [t, want] of Object.entries(cases)) assert(guessCategory(t, data) === want, `${t} → ${guessCategory(t, data)} (want ${want})`);
 });
 
 await test('Paper calibration neutralises a warm cast', () => {

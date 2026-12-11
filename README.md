@@ -44,6 +44,7 @@ Not ready to photograph your clothes? **Settings → Demo wardrobe → Load demo
 - **Add** tab → take a photo, pick from your library (HEIC is fine), or use a product picture from a shop website.
 - Hold a sheet of **plain white paper** in the first photo of a session when asked; it calibrates the colours.
 - New photos land in the **Inbox** (Wardrobe → Inbox) as drafts. Swipe through them to confirm category and colour.
+- **Better photos and colours from the shop:** open an item, fill in **Brand** and **Product name**, tap **🔎 Find online**, then touch and hold the right product photo → **Copy**. Back in the app tap **🛍️ Use product photo → Paste**. The shop photo becomes the main picture and the colours are read from it. The category is guessed from the product name.
 - **Wardrobe sprint** (button on the Add tab) is the fastest way to do a lot at once.
 
 ## 5. Back up — please do this regularly
