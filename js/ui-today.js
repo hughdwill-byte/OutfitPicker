@@ -93,12 +93,22 @@ export async function render(view) {
   const risk = DB.backupRisk(S.settings, ready().length);
   put(view, 
     h('div.row.between', h('h1', T.plan ? 'Tomorrow' : 'Today'), risk.level === 'amber' || risk.level === 'red' ? riskPill(async () => { await exportBackup(); go('today'); }) : null),
-    weatherCard(wx),
-    h('div', planBanners(ctx, wx), eventHints()),
+    h('div', planBanners(ctx, wx)),
     occasionPicker(occ),
-    contextControls(ctx),
     T.role === 'party' && T.occasionId === 'wedding' ? partyLog() : outfitView(ctx),
+    contextControls(ctx),
+    eventHints(),
+    weatherStrip(wx),
     duelPrompt());
+}
+
+// Weather is used for the outfit but kept out of the way: one line, tap for the full forecast.
+function weatherStrip(wx) {
+  const ic = weatherIcon(wx.current?.code ?? wx.hours[0]?.code, wx.current?.isDay ?? 1);
+  return h('details.card.wx-strip',
+    h('summary', h('span', { 'aria-hidden': 'true' }, ic.icon + ' '), `${Math.round(wx.minFeels)}–${Math.round(wx.maxFeels)}° · rain ${Math.round(wx.maxRain)}%`,
+      wx.source === 'climate' ? ' · no forecast' : wx.source === 'manual' ? ' · set by you' : '', h('span.attrib', ' · Weather data by Open-Meteo.com')),
+    weatherCard(wx));
 }
 
 function weatherCard(wx) {
@@ -182,11 +192,8 @@ function occasionPicker(occ) {
   const set = async (id) => { if (!id) return; T.occasionId = id; T.code = null; T.event = null; T.suggested = false; T.window = list.find((o) => o.id === id)?.window || T.window; T.role = 'guest'; await countOccasion(id); go('today'); };
   return h('section', { 'aria-label': 'Occasion' },
     h('div.chips.scroll', list.map((o) => h('button.chip', { 'aria-pressed': String(o.id === T.occasionId), onclick: () => set(o.id) }, o.name))),
-    T.suggested ? h('p.small.muted', `Suggested for ${now().toLocaleDateString('en-AU', { weekday: 'long' })} ${part()} · Not right? Tap another occasion.`) : null,
     occ?.codes ? h('div', h('p.small', occ.codePrompt), chips(Object.entries(occ.codes).map(([k, c]) => [k, c.label]), T.code || occ.defaultCode, (v) => { T.code = v; go('today'); })) : null,
-    occ?.roles ? chips([['guest', 'Guest'], ['party', 'Wedding party (groomsman / best man)']], T.role, (v) => { T.role = v || 'guest'; go('today'); }) : null,
-    h('div.chips.scroll', [['day', 'All day'], ['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Evening']].map(([v, l]) => h('button.chip', { 'aria-pressed': String(T.window === v), onclick: () => { T.window = v; go('today'); } }, l)),
-      h('button.chip', { 'aria-pressed': String(T.lateHome), onclick: () => { T.lateHome = !T.lateHome; go('today'); } }, 'Coming home late?')));
+    occ?.roles ? chips([['guest', 'Guest'], ['party', 'Wedding party (groomsman / best man)']], T.role, (v) => { T.role = v || 'guest'; go('today'); }) : null);
 }
 
 function contextControls(ctx) {
@@ -195,7 +202,11 @@ function contextControls(ctx) {
   const dial = h('input', { type: 'range', min: 0, max: 100, value: Math.round((S.settings.dial || 0) * 100), disabled: dialLocked, 'aria-label': 'Safe to Surprise',
     onchange: async (e) => { S.settings = await DB.saveSettings({ dial: +e.target.value / 100 }); go('today'); } });
   return h('details.card', { open: T.mods.size || T.mood || T.rush },
-    h('summary', 'Context, mood & rush', T.mods.size || T.mood || T.rush ? ' •' : ''),
+    h('summary', 'Time of day, mood & more', T.mods.size || T.mood || T.rush || T.window !== 'day' || T.lateHome ? ' •' : ''),
+    h('label.field', 'When'),
+    h('div.chips.scroll', [['day', 'All day'], ['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Evening']].map(([v, l]) => h('button.chip', { 'aria-pressed': String(T.window === v), onclick: () => { T.window = v; go('today'); } }, l)),
+      h('button.chip', { 'aria-pressed': String(T.lateHome), onclick: () => { T.lateHome = !T.lateHome; go('today'); } }, 'Coming home late?')),
+    h('label.field', 'Where'),
     chips(ctxMods, [...T.mods], (v) => { T.mods = new Set(v); go('today'); }, { multi: true, name: 'Context' }),
     h('label.field', 'Mood (optional)'),
     chips([['mood-sharp', 'Sharp'], ['mood-relaxed', 'Relaxed'], ['mood-lowkey', 'Low-key'], ['mood-confident', 'Confident'], ['mood-cosy', 'Cosy']], T.mood, (v) => { T.mood = v; go('today'); }),
@@ -249,14 +260,16 @@ function outfitView(ctx) {
   const o = T.outfit;
   if (!o) return null;
   const order = S.data.rules.slots.order;
-  const cards = order.filter((s) => o.slots[s]).map((s) => slotCard(s, o.slots[s]));
+  const main = MAIN.filter((s) => o.slots[s]).map((s) => slotCard(s, o.slots[s], 'big'));
+  const extras = order.filter((s) => o.slots[s] && !MAIN.includes(s)).map((s) => slotCard(s, o.slots[s], 'mini'));
   const scoreTitle = `${Math.round(o.score)}/100 · ${HARMONY_LABEL[o.harmonyType] || ''}`;
   return h('section', { 'aria-label': 'Outfit' },
     o.partial ? h('div.notice.bad', h('b', 'Missing: '), h('ul', (o.missing || []).map((m) => h('li', m)))) : null,
-    h('div.row.between', h('h2', 'Your outfit ', h('span.score', scoreTitle)), toggle('Show backs', T.showBacks, (v) => { T.showBacks = v; go('today'); })),
-    h('div.outfit', cards),
+    h('div.outfit-main', main),
+    extras.length ? h('div.outfit-acc', extras) : null,
+    h('div.row.between', h('p.small', h('span.score', scoreTitle)), toggle('Show backs', T.showBacks, (v) => { T.showBacks = v; go('today'); })),
     o.prepTime && !T.rush ? h('p.small', '⏱ ' + o.prepTime) : null,
-    h('p.small.muted', '🧦 ' + o.tip),
+    o.tip ? h('p.small.muted', '🧦 ' + o.tip) : null,
     o.bring.length ? h('div', h('h3', 'Bring'), h('div.bring', o.bring.map((b) => h('span', b.icon + ' ' + b.label)))) : null,
     o.warnings.length ? h('div.notice.warn', o.warnings.map((w) => h('p.small', '⚠︎ ' + w))) : null,
     h('div.actions',
@@ -278,17 +291,17 @@ function outfitView(ctx) {
     h('p.small.muted', 'Swipe a piece left to reroll, right to go back · tap a photo to flip · long-press for more.' + (T.genMs ? ` Generated in ${Math.round(T.genMs)} ms.` : '')));
 }
 
-function slotCard(slot, e) {
+function slotCard(slot, e, size = 'big') {
   const it = byId(e.itemId);
   const fv = flipPhoto(it, { showBack: T.showBacks });
-  if (matchMedia('(min-width: 900px)').matches && it.photos.back) fv.classList.add('both');
+  if (size !== 'big' && size !== 'mini' && matchMedia('(min-width: 900px)').matches && it.photos.back) fv.classList.add('both');
   const how = e.howto?.length ? e.howto.map((k) => h('a', { href: `#howto/${k}/${it.id}` }, '?')) : [];
-  const card = h('article.ocard' + (e.locked ? '.locked' : '') + (T.entering === slot || T.entering === 'all' ? '.entering' : ''), { tabindex: 0, 'aria-label': `${S.data.rules.slots.labels[slot]}: ${it.name}${e.locked ? ', locked' : ''}`, onfocus: () => (T.lastSlot = slot) },
+  const card = h('article.ocard.' + size + (e.locked ? '.locked' : '') + (T.entering === slot || T.entering === 'all' ? '.entering' : ''), { tabindex: 0, 'aria-label': `${S.data.rules.slots.labels[slot]}: ${it.name}${e.locked ? ', locked' : ''}`, onfocus: () => (T.lastSlot = slot) },
     fv,
     h('div.meta', h('div.slot', slot === 'top' && S.data.rules.categories[it.category]?.tags.includes('dress') ? 'Dress' : S.data.rules.slots.labels[slot], e.role && e.role !== 'worn' && e.role !== 'wear' ? h('span.badge', e.role === 'carry' ? 'carry' : 'bring') : null),
       h('div.name', it.name), e.text ? h('div.how', e.text, ' ', ...how.map((a) => [a, ' '])) : null),
     h('div.acts',
-      h('button', { 'aria-label': (e.locked ? 'Unlock ' : 'Lock ') + it.name, 'aria-pressed': String(!!e.locked), onclick: () => toggleLock(slot) }, e.locked ? '🔒' : '🔓'),
+      size === 'mini' && !e.locked ? null : h('button', { 'aria-label': (e.locked ? 'Unlock ' : 'Lock ') + it.name, 'aria-pressed': String(!!e.locked), onclick: () => toggleLock(slot) }, e.locked ? '🔒' : '🔓'),
       h('button', { 'aria-label': 'Reroll ' + S.data.rules.slots.labels[slot], disabled: !!e.locked, onclick: () => doReroll(slot) }, '↻'),
       T.slotHist[slot]?.length ? h('button', { 'aria-label': 'Previous ' + S.data.rules.slots.labels[slot], onclick: () => slotBack(slot) }, '↶') : null));
   fv.addEventListener('click', () => { if (card.dataset.longpressed) { delete card.dataset.longpressed; return; } if (!card.dataset.swiped) fv.flip(); });
